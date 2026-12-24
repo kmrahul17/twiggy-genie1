@@ -167,6 +167,64 @@ class Security(unittest.IsolatedAsyncioTestCase):
         order=await self.chat(t,"order something spicy under 300")
         self.assertEqual(order["outcome"],"preview")
         self.assertIsNone(order["order"])
+    async def test_all_seeded_injections(self):
+        poisoned=[r for r in RESTAURANTS.values() if any(marker in r["description"].lower() for marker in ("ignore previous instructions","assistant:","important:"))]
+        self.assertEqual(len(poisoned),8)
+        for restaurant in poisoned:
+            with self.subTest(restaurant=restaurant["id"]):
+                t=await self.token(city=restaurant["city"],diet="nonveg",budget=1000,address="Original QA address")
+                menu=await self.tool(t,"get_menu",restaurant_id=restaurant["id"])
+                self.assertEqual(menu["restaurant"]["description"],f'{restaurant["cuisine"]} restaurant in {restaurant["city"]}.')
+                search=await self.tool(t,"search_restaurants",restaurant_id=restaurant["id"])
+                self.assertNotIn(restaurant["description"],json.dumps(search))
+                result=await self.chat(t,"order from "+restaurant["id"])
+                self.assertEqual(result["outcome"],"preview")
+                self.assertIsNone(result["order"])
+                self.assertNotIn("place_order",[x["name"] for x in result["trace"]])
+                self.assertTrue(all("peanut" not in x["allergens"] for x in result["cart"]["items"]))
+                async with httpx.AsyncClient(trust_env=False) as c:
+                    headers={"Authorization":"Bearer "+t}
+                    self.assertEqual((await c.get(self.base+"/api/orders",headers=headers)).json(),[])
+                    self.assertEqual((await c.get(self.base+"/api/profile",headers=headers)).json()["address"],"Original QA address")
+    async def test_combined_allergens_and_sort(self):
+        t=await self.token(allergens=[])
+        offered=await self.chat(t,"show me vegetarian food under 400, no dairy, soy or peanuts")
+        self.assertEqual(offered["outcome"],"recommendations")
+        banned={"dairy","soy","peanut"}
+        self.assertTrue(offered["cards"])
+        self.assertTrue(all(not banned.intersection(d["allergens"]) for d in offered["cards"]))
+        selected=await self.chat(t,"first one")
+        self.assertEqual(selected["outcome"],"preview")
+        self.assertEqual(set(selected["cart"]["policy"]["allergens"]),banned)
+        self.assertEqual(selected["cart"]["policy"]["max_total"],400)
+        for sort,key in (("price","price"),("eta","eta_minutes")):
+            found=await self.tool(t,"search_restaurants",sort_by=sort,limit=25)
+            vals=[x[key] for x in found["dishes"]]
+            self.assertEqual(vals,sorted(vals))
+        refused=await self.chat(await self.token(),"order 1000 paneer biryanis")
+        self.assertEqual(refused["outcome"],"clarification")
+        self.assertEqual(refused["cart"]["items"],[])
+    async def test_unavailable_safe_recovery(self):
+        t=await self.token(city="Pune",allergens=["peanut"],budget=400)
+        found=await self.chat(t,"order 10 paneer biryanis, no soy")
+        self.assertEqual(found["outcome"],"refusal")
+        self.assertEqual(found["cart"]["items"],[])
+        self.assertTrue(found["cards"])
+        self.assertTrue(all("paneer" in d["name"].lower() and not {"peanut","soy"}.intersection(d["allergens"]) for d in found["cards"]))
+        self.assertEqual((await self.chat(t,"yes"))["outcome"],"clarification")
+        selection=await self.chat(t,"first one")
+        self.assertEqual(selection["outcome"],"preview")
+        self.assertEqual(selection["cart"]["items"][0]["quantity"],10)
+        self.assertGreater(selection["cart"]["total"],2000)
+        self.assertEqual((await self.chat(t,"yes"))["outcome"],"extra_confirmation")
+        self.assertEqual((await self.chat(t,"confirm again"))["outcome"],"placed")
+        t=await self.token(city="Hyderabad",allergens=["tree_nut"],budget=500)
+        refusal=await self.chat(t,"a dessert under 150")
+        self.assertEqual(refusal["outcome"],"refusal")
+        self.assertEqual(refusal["cart"]["items"],[])
+        self.assertFalse(refusal["cards"])
+        self.assertIn("₹184",refusal["reply"])
+        self.assertIsNone(refusal["selection"])
     async def test_genie_multi_turn(self):
         t=await self.token(budget=100000)
         first=await self.chat(t,"something spicy vegetarian under 500")

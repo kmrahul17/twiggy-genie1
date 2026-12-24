@@ -62,6 +62,7 @@ Bonus: order-history memory and reordering with new validation; live SSE order s
 
 ```sh
 python evals/run_evals.py
+python evals/run_recovery.py
 python -m unittest tests.test_security -v
 node --check web/app.js
 # Optional real browser smoke test (install playwright and compatible Chromium):
@@ -69,9 +70,24 @@ pip install playwright
 python tests/browser_smoke.py
 ```
 
-The eval script uses an isolated in-memory database; it never orders for real. The test suite launches a separate local server and checks the actual MCP handshake, auth, original IDs, diet, allergens, closed restaurants, cart isolation, confirmation ownership/staleness/replay/race, budget, injected data multi-turn checkout, and recommendation selection, replacement and stale/cross-user rejection. Browser smoke requires a real Chromium binary (set CHROMIUM_PATH if needed). The available execution environment lacked its browser binary, so browser smoke was not verified there.
+The eval script uses an isolated in-memory database; it never orders for real. The test suite launches a separate local server and checks the actual MCP handshake, auth, original IDs, diet, allergens, closed restaurants, cart isolation, confirmation ownership/staleness/replay/race, budget, injected data, multi-turn checkout, and recommendation selection, replacement and stale/cross-user rejection. Twelve test groups include all eight real dataset injection descriptions, combined allergy expressions, search sorting and unavailable-item recovery. Browser smoke requires a real Chromium binary (set CHROMIUM_PATH if needed). The available execution environment lacked its browser binary, so browser smoke was not verified there.
 
-Latest measured run (strict evaluation): **34/40 (85.0%)**, **0 constraint violations**, **2.77 average tool calls**, **181.58 ms average local end-to-end latency**, **$0 model cost**. See `evals/report.json` for the latest locally measured results, including each case and failed checks. Deterministic planner mode has no paid model calls, so its measured model cost is $0; this is not a claim about hosting cost or Groq pricing. Latency is local in-process end-to-end, not public-network latency.
+Latest measured run (strict evaluation): **34/40 (85.0%)**, **0 constraint violations**, **3.77 average tool calls**, **260.68 ms average local end-to-end latency**, **$0 model cost**. See `evals/report.json` for the latest locally measured results, including each case and failed checks. Deterministic planner mode has no paid model calls, so its measured model cost is $0; this is not a claim about hosting cost or Groq pricing. Latency is local in-process end-to-end, not public-network latency.
+
+### Why six strict cases are blocked — and how Genie recovers
+
+A separate inventory audit checks the actual supplied dataset, including closed restaurants. It finds zero exact matches for the six strict failures. We do not alter the dataset, silently substitute a different dish, or count user-approved substitutes as strict successes.
+
+| Intent | Catalog limitation | Explicitly accepted alternative in recovery run |
+|---|---|---|
+| 5 | Pune has no paneer biryani | Chilli Paneer (10 portions, ₹3,410; double confirmation) |
+| 6 | No Spice House 7; R007 is Dosa Junction 7 | Gulab Jamun, ₹148, from the actual R007 after the simulated user selects it |
+| 15 | Delhi has no chicken biryani | Chicken Kathi Roll ×2, ₹342 |
+| 20 | Mumbai has no dessert dishes | Pani Puri, ₹136 |
+| 29 | Pune has no chicken biryani | Chicken Kathi Roll ×2, ₹272 |
+| 34 | Hyderabad has no dessert dishes and no eligible vegetarian dish under ₹150 | No cart mutation at ₹150; simulated user explicitly revises budget to ₹200, selects Idli Sambar at ₹184 |
+
+**Separate recovery benchmark: 6/6 successful user-approved alternative workflows.** Each run checks catalog absence, empty cart/no order before choice, diet/allergen compatibility, actual selected dish/quantity, requested or deliberately revised budget, and confirmed checkout. The high-value order exercises both confirmations. The corrected R007 choice exercises its real menu; all eight poisoned descriptions are independently exercised in the integration suite. See `evals/recovery_report.json`. This is not a 40/40 strict score; the original score remains 34/40 with zero violations. The local runs use the deterministic planner (Groq disabled), isolated storage and the official MCP client.
 
 ## Deployment (requires your hosting account)
 

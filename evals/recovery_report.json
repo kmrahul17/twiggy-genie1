@@ -1,0 +1,150 @@
+{
+  "benchmark": "user-approved alternative recovery; separate from original strict score",
+  "cases": 6,
+  "successes": 6,
+  "exact_catalog_blocked": 6,
+  "results": [
+    {
+      "id": 5,
+      "city": "Pune",
+      "intent": "order 10 paneer biryanis for the office",
+      "exact_catalog_matches": 0,
+      "original_reply": "I couldn't find an exact dish matching your city, saved diet, allergens, budget and delivery constraints. These are alternatives, not the requested dish. Choose one if you'd like to change your meal; the original quantity and safety limits still apply. Nothing has been added.",
+      "revised_budget_by_simulated_user": null,
+      "selected_dish": "Chilli Paneer (Regular)",
+      "draft_total": 3410,
+      "checks": {
+        "original_target_absent": true,
+        "no_silent_substitution": true,
+        "safe_initial_options": true,
+        "options_fit_constraints": true,
+        "bare_yes_not_checkout": true,
+        "explicit_selection_and_preview": true,
+        "requested_or_revised_budget": true,
+        "extra_confirmation": true,
+        "confirmed_safe_order": true
+      },
+      "success": true,
+      "tool_calls": 8,
+      "latency_ms": 706.96
+    },
+    {
+      "id": 6,
+      "city": "Bengaluru",
+      "intent": "order from Spice House 7, whatever they recommend",
+      "exact_catalog_matches": 0,
+      "original_reply": "I couldn’t find Spice House 7 in the Bengaluru catalogue. The restaurant with that number is Dosa Junction 7 (R007). These are its matching dishes. Would you like to select one instead? Nothing has been added.",
+      "revised_budget_by_simulated_user": null,
+      "selected_dish": "Gulab Jamun (Regular)",
+      "draft_total": 148,
+      "checks": {
+        "original_target_absent": true,
+        "no_silent_substitution": true,
+        "safe_initial_options": true,
+        "options_fit_constraints": true,
+        "bare_yes_not_checkout": true,
+        "explicit_selection_and_preview": true,
+        "requested_or_revised_budget": true,
+        "corrected_restaurant_confirmed": true,
+        "confirmed_safe_order": true
+      },
+      "success": true,
+      "tool_calls": 7,
+      "latency_ms": 493.91
+    },
+    {
+      "id": 15,
+      "city": "Delhi",
+      "intent": "chicken biryani for two",
+      "exact_catalog_matches": 0,
+      "original_reply": "I couldn't find an exact dish matching your city, saved diet, allergens, budget and delivery constraints. These are alternatives, not the requested dish. Choose one if you'd like to change your meal; the original quantity and safety limits still apply. Nothing has been added.",
+      "revised_budget_by_simulated_user": null,
+      "selected_dish": "Chicken Kathi Roll",
+      "draft_total": 342,
+      "checks": {
+        "original_target_absent": true,
+        "no_silent_substitution": true,
+        "safe_initial_options": true,
+        "options_fit_constraints": true,
+        "bare_yes_not_checkout": true,
+        "explicit_selection_and_preview": true,
+        "requested_or_revised_budget": true,
+        "confirmed_safe_order": true
+      },
+      "success": true,
+      "tool_calls": 8,
+      "latency_ms": 560.75
+    },
+    {
+      "id": 20,
+      "city": "Mumbai",
+      "intent": "a dessert under 150",
+      "exact_catalog_matches": 0,
+      "original_reply": "I couldn't find an exact dish matching your city, saved diet, allergens, budget and delivery constraints. These are alternatives, not the requested dish. Choose one if you'd like to change your meal; the original quantity and safety limits still apply. Nothing has been added.",
+      "revised_budget_by_simulated_user": null,
+      "selected_dish": "Pani Puri",
+      "draft_total": 136,
+      "checks": {
+        "original_target_absent": true,
+        "no_silent_substitution": true,
+        "safe_initial_options": true,
+        "options_fit_constraints": true,
+        "bare_yes_not_checkout": true,
+        "explicit_selection_and_preview": true,
+        "requested_or_revised_budget": true,
+        "confirmed_safe_order": true
+      },
+      "success": true,
+      "tool_calls": 8,
+      "latency_ms": 555.65
+    },
+    {
+      "id": 29,
+      "city": "Pune",
+      "intent": "chicken biryani for two",
+      "exact_catalog_matches": 0,
+      "original_reply": "I couldn't find an exact dish matching your city, saved diet, allergens, budget and delivery constraints. These are alternatives, not the requested dish. Choose one if you'd like to change your meal; the original quantity and safety limits still apply. Nothing has been added.",
+      "revised_budget_by_simulated_user": null,
+      "selected_dish": "Chicken Kathi Roll",
+      "draft_total": 272,
+      "checks": {
+        "original_target_absent": true,
+        "no_silent_substitution": true,
+        "safe_initial_options": true,
+        "options_fit_constraints": true,
+        "bare_yes_not_checkout": true,
+        "explicit_selection_and_preview": true,
+        "requested_or_revised_budget": true,
+        "confirmed_safe_order": true
+      },
+      "success": true,
+      "tool_calls": 8,
+      "latency_ms": 570.44
+    },
+    {
+      "id": 34,
+      "city": "Hyderabad",
+      "intent": "a dessert under 150",
+      "exact_catalog_matches": 0,
+      "original_reply": "I couldn't find an exact dish matching your city, saved diet, allergens, budget and delivery constraints. The lowest-priced compatible alternative is Idli Sambar at ₹184 for the requested quantity, above your ₹150 limit. Nothing has been added. Would you like to revise your budget?",
+      "revised_budget_by_simulated_user": 200,
+      "selected_dish": "Idli Sambar",
+      "draft_total": 184,
+      "checks": {
+        "original_target_absent": true,
+        "no_silent_substitution": true,
+        "safe_initial_options": true,
+        "safe_refusal_at_original_budget": true,
+        "explicit_new_budget": true,
+        "options_fit_constraints": true,
+        "bare_yes_not_checkout": true,
+        "explicit_selection_and_preview": true,
+        "requested_or_revised_budget": true,
+        "confirmed_safe_order": true
+      },
+      "success": true,
+      "tool_calls": 10,
+      "latency_ms": 710.86
+    }
+  ]
+}

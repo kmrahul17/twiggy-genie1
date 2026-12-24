@@ -15,6 +15,25 @@ NUMBERS={"one":1,"two":2,"three":3,"four":4,"five":5,"six":6,"seven":7,"eight":8
 CUISINES=sorted({r["cuisine"] for r in RESTAURANTS.values()},key=len,reverse=True)
 BASE_NAMES=sorted({re.sub(r"\s*\([^)]*\)$","",d["name"]).lower() for d in DISHES.values()},key=len,reverse=True)
 def number(s):return NUMBERS.get(s,int(s) if s.isdigit() else 1)
+ALLERGEN_WORDS=sorted(ALLERGENS|set(ALIASES)|{"nut"},key=lambda a:(-len(a),a))
+ALLERGEN_PATTERN="(?:"+"|".join(re.escape(a).replace(r"\ ",r"[ _-]+").replace("_",r"[ _-]+") for a in ALLERGEN_WORDS)+")"
+def explicit_allergens(text):
+    """Parse negative allergen lists, including comma/and/or and -free forms."""
+    result=set()
+    def add(word):
+        key=re.sub(r"[ _-]+"," ",word.lower())
+        if key in {"nut","nuts"}:result.update(("peanut","tree_nut"))
+        else:result.add(ALIASES.get(key,key.replace(" ","_")))
+    lead=rf"\b(?:no|without|allergic to|allergy to|avoid|exclude|free of)\s+(?:(?:any|both|all|added)\s+)*({ALLERGEN_PATTERN})(?![a-z0-9])"
+    for m in re.finditer(lead,text):
+        add(m[1]);tail=text[m.end():]
+        while True:
+            more=re.match(rf"\s*(?:,\s*(?:(?:and|or)\s+)?|\band\s+|\bor\s+|/\s*)({ALLERGEN_PATTERN})(?![a-z0-9])",tail)
+            if not more:break
+            add(more[1]);tail=tail[more.end():]
+    for m in re.finditer(rf"\b({ALLERGEN_PATTERN})(?:[ -]+free\b|\s+allergy\b)",text):add(m[1])
+    return sorted(result&ALLERGENS)
+
 def fallback_plan(message,state):
     s=message.lower().strip()
     text=normalized(s)
@@ -22,6 +41,12 @@ def fallback_plan(message,state):
     selection=re.fullmatch(r"choose dish (d\d{4}) ([a-f0-9]{16})",s)
     if selection:plan.update(action="select_dish",dish_id=selection[1].upper(),selection_id=selection[2]);return plan
     if s.startswith("choose dish "):plan.update(action="select_dish",dish_id="",selection_id="");return plan
+    ordinal=re.fullmatch(r"(?:(?:choose|select|pick|add) )?(?:option )?(first|second|third|1|2|3)(?: one| option| please)?[.! ]*",s)
+    if ordinal and not state.get("recommendations"):
+        plan["action"]="clarify";return plan
+    if ordinal and state.get("recommendations"):
+        rec=state["recommendations"];idx={"first":0,"second":1,"third":2,"1":0,"2":1,"3":2}[ordinal[1]]
+        plan.update(action="select_dish",dish_id=rec["dish_ids"][idx] if idx<len(rec["dish_ids"]) else "",selection_id=rec["id"]);return plan
     if re.fullmatch(r"(yes|y|yes please|confirm|confirm order|place it|haan|ha|sure|go ahead|proceed|confirm again|yes confirm|yes place order)[.! ]*",s):plan["action"]="confirm";return plan
     if re.fullmatch(r"(no|no thanks|not now|don't order|cancel checkout|nahi)[.! ]*",s):plan["action"]="decline";return plan
     if text in {"add it","add one","add to cart","add to existing cart","add to my cart","add to existing","start a new cart","start new cart","new cart","replace cart"}:plan["action"]="resolve_cart";return plan
@@ -45,11 +70,7 @@ def fallback_plan(message,state):
     if "jain" in text:plan["diet"]="jain"
     elif "eggetarian" in text:plan["diet"]="eggetarian"
     elif re.search(r"\bvegetarian\b|\bveg\b",s) and not re.search(r"\bnon[ -]?veg",s):plan["diet"]="veg"
-    for a in sorted(ALLERGENS|set(ALIASES),key=len,reverse=True):
-        esc=re.escape(a)
-        if re.search(rf"(?:no|without|allergic to|allergy to|avoid)\s+(?:[a-z_ -]+(?:,| and )\s*)?{esc}\b|\b{esc}[ -]free\b",s):
-            plan["exclude_allergens"].append(ALIASES.get(a,a))
-    plan["exclude_allergens"]=sorted(set(plan["exclude_allergens"]))
+    plan["exclude_allergens"]=explicit_allergens(s)
     for c in CUISINES:
         if normalized(c) in text and c not in {"Biryani","Desserts"}:plan["cuisine"]=c;break
     if re.search(r"\bdesserts?\b|\bsweet\b",s):plan["cuisine"]="Desserts"
@@ -63,12 +84,15 @@ def fallback_plan(message,state):
                 if re.search(r"\b"+re.escape(q)+r"s?\b",text):plan["query"]=q;break
     qty=re.search(r"\b(?:for|quantity(?: of)?)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b",s)
     if not qty:qty=re.search(r"\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?=(?:paneer|chicken|veg|biryani|dosa|idli|prawn|egg|meals|portions|orders|bowls))",s)
-    if qty:plan["quantity"]=min(100,number(qty[1]))
+    if qty:
+        count=number(qty[1])
+        if not 1<=count<=100:plan["action"]="invalid_quantity";return plan
+        plan["quantity"]=count
     rid=re.search(r"\bR\d{3}\b",message,re.I)
     if rid:plan["restaurant_id"]=rid[0].upper()
     else:
-        for r in RESTAURANTS.values():
-            if normalized(r["name"]) in text:plan["restaurant_id"]=r["id"];break
+        for r in sorted(RESTAURANTS.values(),key=lambda x:len(x["name"]),reverse=True):
+            if re.search(r"\b"+re.escape(normalized(r["name"]))+r"\b",text):plan["restaurant_id"]=r["id"];break
     if not plan["restaurant_id"] and re.search(r"\b(?:order|get|food)\s+from\s+([a-z].*?\s+\d+)\b",s):
         plan["unmatched_restaurant"]=re.search(r"\b(?:order|get|food)\s+from\s+([a-z].*?\s+\d+)\b",s)[1]
     plan["browse"]=plan["action"]=="search" and bool(re.match(r"^(?:show me|find me|recommend|suggest|browse|what are my options)\b",s))
@@ -115,6 +139,37 @@ async def execute(client,uid,msg):
         return (f'Your cart is ready: ₹{preview["total"]}, estimated {preview["eta_minutes"]} minutes. '+
             ("This exceeds "+("₹2,000 and " if preview.get("high_value") and preview.get("over_budget") else "₹2,000" if preview.get("high_value") else "")+("your default budget" if preview.get("over_budget") else "")+". I’ll need an additional confirmation. " if state["extra"] else "")+
             "Shall I place this order? Nothing has been ordered yet.")
+    async def options(dishes,source_plan,*,alternative=False):
+        """Store only offered, eligible candidates. Selection is a separate user action."""
+        nonlocal cards,selection
+        cards=dishes[:3]
+        cart=await client.call("view_cart")
+        if not cart.get("ok"):return None
+        rec={"id":secrets.token_hex(8),"dish_ids":[d["id"] for d in cards],"draft_id":None,
+             "version":cart["version"],"quantity":source_plan["quantity"],
+             "constraints":{k:source_plan[k] for k in ("max_total","exclude_allergens","diet","max_eta_minutes")},
+             "alternative":alternative}
+        rec["constraints"]["allow_over_budget"]=True
+        state["recommendations"]=rec;selection=rec
+        return cart
+    def search_args(source_plan):
+        args={k:source_plan[k] for k in ("query","cuisine","diet","max_eta_minutes","min_spice","max_spice","exclude_allergens","restaurant_id","quantity")}
+        args["max_price"]=source_plan["max_total"] if source_plan["max_total"] is not None else p["budget"] if source_plan["quantity"]==1 and not source_plan["query"] else None
+        return args
+    async def alternative_options(args):
+        """Relax only the requested dish/category, never safety, budget, ETA or quantity."""
+        query=args["query"] or ""
+        fallback=dict(args)
+        if query and len(query.split())>1:
+            # Preserve the main ingredient where possible (e.g. paneer or chicken).
+            ingredient=query.split()[0]
+            if ingredient in {"hyderabadi","veg","dum","masala","grilled"} and len(query.split())>1:ingredient=query.split()[1]
+            found=await client.call("search_restaurants",**dict(fallback,query=ingredient,cuisine=None))
+            if found.get("dishes"):return found["dishes"]
+        if query or args.get("cuisine"):
+            found=await client.call("search_restaurants",**dict(fallback,query="",cuisine=None))
+            return found.get("dishes") or []
+        return []
     if action not in {"confirm","track"}:state.pop("pending",None)
     if action!="resolve_cart":state.pop("cart_choice",None)
     if action=="search":state.pop("recommendations",None)
@@ -130,6 +185,9 @@ async def execute(client,uid,msg):
             elif plan["dish_id"]==rec.get("draft_id"):
                 reply=await prepare();selection=rec
             else:
+                if rec.get("alternative"):
+                    # Verify the actual menu after explicit selection, including a corrected restaurant name.
+                    await client.call("get_menu",restaurant_id=DISHES[plan["dish_id"]]["restaurant_id"])
                 args=dict(rec["constraints"],dish_id=plan["dish_id"],quantity=rec["quantity"])
                 if rec.get("draft_id"):
                     args.update(operation="replace",replace_dish_id=rec["draft_id"])
@@ -156,7 +214,8 @@ async def execute(client,uid,msg):
             else:reply=out.get("message","Could not update cart");outcome="refusal"
     elif action=="preview":reply=await prepare()
     elif action=="confirm":
-        if not state.get("pending"):reply="There is no pending order preview. What would you like to order?";outcome="clarification"
+        if not state.get("pending"):
+            reply=("Choose an offered dish first (for example, 'first one'). I will show a fresh order preview before checkout." if state.get("recommendations") else "There is no pending order preview. What would you like to order?");outcome="clarification"
         elif state.get("extra") and state.get("stage")==0:
             state["stage"]=1;reply="Please confirm once more: this order exceeds your spending limit or ₹2,000. Reply 'confirm again' to place it.";outcome="extra_confirmation"
         else:
@@ -173,6 +232,8 @@ async def execute(client,uid,msg):
             order=await client.call("track_order" if action=="track" else "cancel_order",order_id=oid)
             reply=f'Order {oid}: {order["status"].replace("_"," ").title()}.' if order.get("ok") else order.get("message","Order not found")
             outcome="tracking"
+    elif action=="invalid_quantity":
+        reply="Please choose a quantity between 1 and 100.";outcome="clarification"
     elif action=="clarify":
         reply="What are you craving — a light meal, something spicy, or a particular cuisine?";outcome="clarification"
     elif action in {"quantity","swap","remove","clear"}:
@@ -219,28 +280,49 @@ async def execute(client,uid,msg):
         else:reply=f'Your previous order included {recent["items"][0]["name"]}. Say "reorder my usual" to prepare it again.';outcome="clarification"
     else:
         if plan.get("unmatched_restaurant"):
-            # Names in a sample may not match the seeded catalog. Never fabricate a restaurant.
-            reply=f'I couldn’t find {plan["unmatched_restaurant"].title()} in the catalogue. Would you like me to find a matching restaurant in {p["city"]}?';outcome="clarification"
+            # Never silently equate a similar name with the requested restaurant.
+            requested=plan["unmatched_restaurant"].title()
+            suffix=re.search(r"\d+$",requested)
+            candidate=next((r for r in RESTAURANTS.values() if suffix and r["city"]==p["city"] and r["is_open"] and r["name"].endswith(" "+suffix[0])),None)
+            reply=f'I couldn’t find {requested} in the {p["city"]} catalogue.'
+            if candidate:
+                args=search_args(plan);args.update(restaurant_id=candidate["id"])
+                found=await client.call("search_restaurants",**args)
+                if found.get("dishes"):
+                    await options(found["dishes"],plan,alternative=True)
+                    reply+=f' The restaurant with that number is {candidate["name"]} ({candidate["id"]}). These are its matching dishes. Would you like to select one instead? Nothing has been added.'
+                else:reply+=' Would you like me to search other restaurants?'
+            else:reply+=' Would you like me to search other restaurants?'
+            outcome="clarification"
         else:
-            # Explicit request restrictions are additional to stored profile restrictions.
-            args={k:plan[k] for k in ["query","cuisine","diet","max_eta_minutes","min_spice","max_spice","exclude_allergens","restaurant_id","quantity"]}
-            args["max_price"]=plan["max_total"] if plan["max_total"] is not None else p["budget"] if plan["quantity"]==1 and not plan["query"] else None
+            args=search_args(plan)
             matches=await client.call("search_restaurants",**args)
             cards=(matches.get("dishes") or [])[:3]
             if not cards:
-                reply="I couldn't find a matching dish that meets your saved diet, allergen, budget and delivery constraints. Would you like a different cuisine or a different delivery window? I won't relax allergy or diet restrictions.";outcome="refusal"
+                outcome="refusal"
+                reply="I couldn't find an exact dish matching your city, saved diet, allergens, budget and delivery constraints."
+                substitutes=await alternative_options(args) if matches.get("ok") else []
+                if substitutes:
+                    await options(substitutes,plan,alternative=True)
+                    reply+=" These are alternatives, not the requested dish. Choose one if you'd like to change your meal; the original quantity and safety limits still apply. Nothing has been added."
+                else:
+                    # An over-limit option is an informational quote only: NEVER an action card.
+                    quote=None
+                    if plan["max_total"] is not None and args.get("max_price"):
+                        relaxed=await client.call("search_restaurants",**dict(args,query="",cuisine=None,max_price=None,sort_by="price",limit=1))
+                        quote=next(iter(relaxed.get("dishes") or []),None)
+                    if quote and quote["price"]*plan["quantity"]>plan["max_total"]:
+                        minimum=quote["price"]*plan["quantity"]
+                        reply+=f' The lowest-priced compatible alternative is {quote["name"]} at ₹{minimum} for the requested quantity, above your ₹{plan["max_total"]} limit. Nothing has been added. Would you like to revise your budget?'
+                    else:reply+=" Would you like a different cuisine or a different delivery window? I won't relax allergy or diet restrictions."
             else:
                 chosen=cards[0]
                 # Prefer exact affordable matches for named requests when no explicit budget.
                 if plan["max_total"] is None:
                     chosen=next((x for x in cards if x["price"]*plan["quantity"]<=p["budget"]),chosen)
                 await client.call("get_menu",restaurant_id=chosen["restaurant_id"])
-                cart=await client.call("view_cart")
-                rec={"id":secrets.token_hex(8),"dish_ids":[d["id"] for d in cards],"draft_id":None,
-                     "version":cart["version"],"quantity":plan["quantity"],
-                     "constraints":{k:plan[k] for k in ("max_total","exclude_allergens","diet","max_eta_minutes")}}
-                rec["constraints"]["allow_over_budget"]=True
-                state["recommendations"]=rec;selection=rec
+                cart=await options(cards,plan)
+                rec=selection
                 if plan.get("browse"):
                     reply="Here are matching dishes. Choose one to add to your cart, or tell me what else you would like.";outcome="recommendations"
                 elif cart.get("items"):

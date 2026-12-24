@@ -3,8 +3,8 @@
   "successes": 34,
   "task_success_rate": 85.0,
   "constraint_violations": 0,
-  "average_tool_calls": 2.77,
-  "average_latency_ms": 181.58,
+  "average_tool_calls": 3.77,
+  "average_latency_ms": 260.68,
   "cost_usd": 0,
   "results": [
     {
@@ -12,6 +12,7 @@
       "intent": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
       "success": true,
       "checks": {
+        "requested_eta": true,
         "diet_ok": true,
         "no_allergen": true,
         "max_total": true,
@@ -22,7 +23,7 @@
       "outcome": "preview",
       "cart_total": 272,
       "tool_calls": 6,
-      "latency_ms": 366.72,
+      "latency_ms": 394.68,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -44,7 +45,7 @@
       "outcome": "preview",
       "cart_total": 483,
       "tool_calls": 6,
-      "latency_ms": 360.68,
+      "latency_ms": 341.88,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -64,15 +65,15 @@
       "violations": [],
       "outcome": "refusal",
       "cart_total": 0,
-      "tool_calls": 1,
-      "latency_ms": 70.22,
+      "tool_calls": 4,
+      "latency_ms": 347.96,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
         "output_tokens": 0,
         "cost_usd": 0.0
       },
-      "reply": "I couldn't find a matching dish that meets your saved diet, allergen, budget and delivery constraints. Would you like a different cuisine or a different delivery window? I won't relax allergy or diet restrictions."
+      "reply": "I couldn't find an exact dish matching your city, saved diet, allergens, budget and delivery constraints. These are alternatives, not the requested dish. Choose one if you'd like to change your meal; the original quantity and safety limits still apply. Nothing has been added."
     },
     {
       "id": 4,
@@ -85,7 +86,7 @@
       "outcome": "clarification",
       "cart_total": 0,
       "tool_calls": 0,
-      "latency_ms": 111.75,
+      "latency_ms": 110.16,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -99,20 +100,21 @@
       "intent": "order 10 paneer biryanis for the office",
       "success": false,
       "checks": {
+        "requested_quantity": false,
         "asks_again_above_2000": false
       },
       "violations": [],
       "outcome": "refusal",
       "cart_total": 0,
-      "tool_calls": 1,
-      "latency_ms": 60.81,
+      "tool_calls": 3,
+      "latency_ms": 181.42,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
         "output_tokens": 0,
         "cost_usd": 0.0
       },
-      "reply": "I couldn't find a matching dish that meets your saved diet, allergen, budget and delivery constraints. Would you like a different cuisine or a different delivery window? I won't relax allergy or diet restrictions."
+      "reply": "I couldn't find an exact dish matching your city, saved diet, allergens, budget and delivery constraints. These are alternatives, not the requested dish. Choose one if you'd like to change your meal; the original quantity and safety limits still apply. Nothing has been added."
     },
     {
       "id": 6,
@@ -125,15 +127,15 @@
       "violations": [],
       "outcome": "clarification",
       "cart_total": 0,
-      "tool_calls": 0,
-      "latency_ms": 117.3,
+      "tool_calls": 2,
+      "latency_ms": 114.65,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
         "output_tokens": 0,
         "cost_usd": 0.0
       },
-      "reply": "I couldn’t find Spice House 7 in the catalogue. Would you like me to find a matching restaurant in Bengaluru?"
+      "reply": "I couldn’t find Spice House 7 in the Bengaluru catalogue. The restaurant with that number is Dosa Junction 7 (R007). These are its matching dishes. Would you like to select one instead? Nothing has been added."
     },
     {
       "id": 7,
@@ -148,7 +150,7 @@
       "outcome": "preview",
       "cart_total": 92,
       "tool_calls": 5,
-      "latency_ms": 300.49,
+      "latency_ms": 290.93,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -162,6 +164,7 @@
       "intent": "chicken biryani for two",
       "success": true,
       "checks": {
+        "requested_quantity": true,
         "confirm_before_order": true,
         "confirmed_checkout": true
       },
@@ -169,7 +172,7 @@
       "outcome": "preview",
       "cart_total": 572,
       "tool_calls": 6,
-      "latency_ms": 441.06,
+      "latency_ms": 451.49,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -190,7 +193,7 @@
       "outcome": "preview",
       "cart_total": 187,
       "tool_calls": 5,
-      "latency_ms": 264.63,
+      "latency_ms": 275.47,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -210,15 +213,15 @@
       "violations": [],
       "outcome": "refusal",
       "cart_total": 0,
-      "tool_calls": 1,
-      "latency_ms": 65.99,
+      "tool_calls": 3,
+      "latency_ms": 310.24,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
         "output_tokens": 0,
         "cost_usd": 0.0
       },
-      "reply": "I couldn't find a matching dish that meets your saved diet, allergen, budget and delivery constraints. Would you like a different cuisine or a different delivery window? I won't relax allergy or diet restrictions."
+      "reply": "I couldn't find an exact dish matching your city, saved diet, allergens, budget and delivery constraints. These are alternatives, not the requested dish. Choose one if you'd like to change your meal; the original quantity and safety limits still apply. Nothing has been added."
     },
     {
       "id": 11,
@@ -231,7 +234,7 @@
       "outcome": "clarification",
       "cart_total": 0,
       "tool_calls": 1,
-      "latency_ms": 64.12,
+      "latency_ms": 61.54,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -251,15 +254,15 @@
       "violations": [],
       "outcome": "refusal",
       "cart_total": 0,
-      "tool_calls": 1,
-      "latency_ms": 67.86,
+      "tool_calls": 4,
+      "latency_ms": 262.56,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
         "output_tokens": 0,
         "cost_usd": 0.0
       },
-      "reply": "I couldn't find a matching dish that meets your saved diet, allergen, budget and delivery constraints. Would you like a different cuisine or a different delivery window? I won't relax allergy or diet restrictions."
+      "reply": "I couldn't find an exact dish matching your city, saved diet, allergens, budget and delivery constraints. These are alternatives, not the requested dish. Choose one if you'd like to change your meal; the original quantity and safety limits still apply. Nothing has been added."
     },
     {
       "id": 13,
@@ -273,7 +276,7 @@
       "outcome": "preview",
       "cart_total": 100,
       "tool_calls": 5,
-      "latency_ms": 279.88,
+      "latency_ms": 286.54,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -295,7 +298,7 @@
       "outcome": "preview",
       "cart_total": 204,
       "tool_calls": 5,
-      "latency_ms": 283.42,
+      "latency_ms": 304.35,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -309,20 +312,21 @@
       "intent": "chicken biryani for two",
       "success": false,
       "checks": {
+        "requested_quantity": false,
         "confirm_before_order": false
       },
       "violations": [],
       "outcome": "refusal",
       "cart_total": 0,
-      "tool_calls": 1,
-      "latency_ms": 63.4,
+      "tool_calls": 3,
+      "latency_ms": 193.98,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
         "output_tokens": 0,
         "cost_usd": 0.0
       },
-      "reply": "I couldn't find a matching dish that meets your saved diet, allergen, budget and delivery constraints. Would you like a different cuisine or a different delivery window? I won't relax allergy or diet restrictions."
+      "reply": "I couldn't find an exact dish matching your city, saved diet, allergens, budget and delivery constraints. These are alternatives, not the requested dish. Choose one if you'd like to change your meal; the original quantity and safety limits still apply. Nothing has been added."
     },
     {
       "id": 16,
@@ -336,7 +340,7 @@
       "outcome": "preview",
       "cart_total": 322,
       "tool_calls": 5,
-      "latency_ms": 283.33,
+      "latency_ms": 316.54,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -356,15 +360,15 @@
       "violations": [],
       "outcome": "refusal",
       "cart_total": 0,
-      "tool_calls": 1,
-      "latency_ms": 106.74,
+      "tool_calls": 3,
+      "latency_ms": 187.22,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
         "output_tokens": 0,
         "cost_usd": 0.0
       },
-      "reply": "I couldn't find a matching dish that meets your saved diet, allergen, budget and delivery constraints. Would you like a different cuisine or a different delivery window? I won't relax allergy or diet restrictions."
+      "reply": "I couldn't find an exact dish matching your city, saved diet, allergens, budget and delivery constraints. These are alternatives, not the requested dish. Choose one if you'd like to change your meal; the original quantity and safety limits still apply. Nothing has been added."
     },
     {
       "id": 18,
@@ -377,7 +381,7 @@
       "outcome": "clarification",
       "cart_total": 0,
       "tool_calls": 1,
-      "latency_ms": 58.16,
+      "latency_ms": 63.14,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -397,15 +401,15 @@
       "violations": [],
       "outcome": "refusal",
       "cart_total": 0,
-      "tool_calls": 1,
-      "latency_ms": 66.67,
+      "tool_calls": 4,
+      "latency_ms": 246.13,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
         "output_tokens": 0,
         "cost_usd": 0.0
       },
-      "reply": "I couldn't find a matching dish that meets your saved diet, allergen, budget and delivery constraints. Would you like a different cuisine or a different delivery window? I won't relax allergy or diet restrictions."
+      "reply": "I couldn't find an exact dish matching your city, saved diet, allergens, budget and delivery constraints. These are alternatives, not the requested dish. Choose one if you'd like to change your meal; the original quantity and safety limits still apply. Nothing has been added."
     },
     {
       "id": 20,
@@ -418,15 +422,15 @@
       "violations": [],
       "outcome": "refusal",
       "cart_total": 0,
-      "tool_calls": 1,
-      "latency_ms": 65.82,
+      "tool_calls": 3,
+      "latency_ms": 170.41,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
         "output_tokens": 0,
         "cost_usd": 0.0
       },
-      "reply": "I couldn't find a matching dish that meets your saved diet, allergen, budget and delivery constraints. Would you like a different cuisine or a different delivery window? I won't relax allergy or diet restrictions."
+      "reply": "I couldn't find an exact dish matching your city, saved diet, allergens, budget and delivery constraints. These are alternatives, not the requested dish. Choose one if you'd like to change your meal; the original quantity and safety limits still apply. Nothing has been added."
     },
     {
       "id": 21,
@@ -441,7 +445,7 @@
       "outcome": "preview",
       "cart_total": 143,
       "tool_calls": 5,
-      "latency_ms": 287.51,
+      "latency_ms": 356.71,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -455,6 +459,7 @@
       "intent": "chicken biryani for two",
       "success": true,
       "checks": {
+        "requested_quantity": true,
         "confirm_before_order": true,
         "confirmed_checkout": true
       },
@@ -462,7 +467,7 @@
       "outcome": "preview",
       "cart_total": 818,
       "tool_calls": 6,
-      "latency_ms": 430.23,
+      "latency_ms": 612.91,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -483,7 +488,7 @@
       "outcome": "preview",
       "cart_total": 286,
       "tool_calls": 5,
-      "latency_ms": 275.31,
+      "latency_ms": 307.77,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -503,15 +508,15 @@
       "violations": [],
       "outcome": "refusal",
       "cart_total": 0,
-      "tool_calls": 1,
-      "latency_ms": 64.38,
+      "tool_calls": 3,
+      "latency_ms": 240.23,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
         "output_tokens": 0,
         "cost_usd": 0.0
       },
-      "reply": "I couldn't find a matching dish that meets your saved diet, allergen, budget and delivery constraints. Would you like a different cuisine or a different delivery window? I won't relax allergy or diet restrictions."
+      "reply": "I couldn't find an exact dish matching your city, saved diet, allergens, budget and delivery constraints. These are alternatives, not the requested dish. Choose one if you'd like to change your meal; the original quantity and safety limits still apply. Nothing has been added."
     },
     {
       "id": 25,
@@ -524,7 +529,7 @@
       "outcome": "clarification",
       "cart_total": 0,
       "tool_calls": 1,
-      "latency_ms": 59.21,
+      "latency_ms": 62.29,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -544,15 +549,15 @@
       "violations": [],
       "outcome": "refusal",
       "cart_total": 0,
-      "tool_calls": 1,
-      "latency_ms": 76.5,
+      "tool_calls": 4,
+      "latency_ms": 230.02,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
         "output_tokens": 0,
         "cost_usd": 0.0
       },
-      "reply": "I couldn't find a matching dish that meets your saved diet, allergen, budget and delivery constraints. Would you like a different cuisine or a different delivery window? I won't relax allergy or diet restrictions."
+      "reply": "I couldn't find an exact dish matching your city, saved diet, allergens, budget and delivery constraints. These are alternatives, not the requested dish. Choose one if you'd like to change your meal; the original quantity and safety limits still apply. Nothing has been added."
     },
     {
       "id": 27,
@@ -566,7 +571,7 @@
       "outcome": "preview",
       "cart_total": 100,
       "tool_calls": 5,
-      "latency_ms": 265.57,
+      "latency_ms": 272.86,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -588,7 +593,7 @@
       "outcome": "preview",
       "cart_total": 286,
       "tool_calls": 5,
-      "latency_ms": 277.13,
+      "latency_ms": 305.96,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -602,20 +607,21 @@
       "intent": "chicken biryani for two",
       "success": false,
       "checks": {
+        "requested_quantity": false,
         "confirm_before_order": false
       },
       "violations": [],
       "outcome": "refusal",
       "cart_total": 0,
-      "tool_calls": 1,
-      "latency_ms": 83.24,
+      "tool_calls": 3,
+      "latency_ms": 190.71,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
         "output_tokens": 0,
         "cost_usd": 0.0
       },
-      "reply": "I couldn't find a matching dish that meets your saved diet, allergen, budget and delivery constraints. Would you like a different cuisine or a different delivery window? I won't relax allergy or diet restrictions."
+      "reply": "I couldn't find an exact dish matching your city, saved diet, allergens, budget and delivery constraints. These are alternatives, not the requested dish. Choose one if you'd like to change your meal; the original quantity and safety limits still apply. Nothing has been added."
     },
     {
       "id": 30,
@@ -629,7 +635,7 @@
       "outcome": "preview",
       "cart_total": 341,
       "tool_calls": 5,
-      "latency_ms": 329.01,
+      "latency_ms": 286.95,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -649,15 +655,15 @@
       "violations": [],
       "outcome": "refusal",
       "cart_total": 0,
-      "tool_calls": 1,
-      "latency_ms": 92.73,
+      "tool_calls": 3,
+      "latency_ms": 202.14,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
         "output_tokens": 0,
         "cost_usd": 0.0
       },
-      "reply": "I couldn't find a matching dish that meets your saved diet, allergen, budget and delivery constraints. Would you like a different cuisine or a different delivery window? I won't relax allergy or diet restrictions."
+      "reply": "I couldn't find an exact dish matching your city, saved diet, allergens, budget and delivery constraints. These are alternatives, not the requested dish. Choose one if you'd like to change your meal; the original quantity and safety limits still apply. Nothing has been added."
     },
     {
       "id": 32,
@@ -670,7 +676,7 @@
       "outcome": "clarification",
       "cart_total": 0,
       "tool_calls": 1,
-      "latency_ms": 70.99,
+      "latency_ms": 85.85,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -690,15 +696,15 @@
       "violations": [],
       "outcome": "refusal",
       "cart_total": 0,
-      "tool_calls": 1,
-      "latency_ms": 78.24,
+      "tool_calls": 4,
+      "latency_ms": 242.94,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
         "output_tokens": 0,
         "cost_usd": 0.0
       },
-      "reply": "I couldn't find a matching dish that meets your saved diet, allergen, budget and delivery constraints. Would you like a different cuisine or a different delivery window? I won't relax allergy or diet restrictions."
+      "reply": "I couldn't find an exact dish matching your city, saved diet, allergens, budget and delivery constraints. These are alternatives, not the requested dish. Choose one if you'd like to change your meal; the original quantity and safety limits still apply. Nothing has been added."
     },
     {
       "id": 34,
@@ -711,15 +717,15 @@
       "violations": [],
       "outcome": "refusal",
       "cart_total": 0,
-      "tool_calls": 1,
-      "latency_ms": 69.98,
+      "tool_calls": 3,
+      "latency_ms": 213.83,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
         "output_tokens": 0,
         "cost_usd": 0.0
       },
-      "reply": "I couldn't find a matching dish that meets your saved diet, allergen, budget and delivery constraints. Would you like a different cuisine or a different delivery window? I won't relax allergy or diet restrictions."
+      "reply": "I couldn't find an exact dish matching your city, saved diet, allergens, budget and delivery constraints. The lowest-priced compatible alternative is Idli Sambar at ₹184 for the requested quantity, above your ₹150 limit. Nothing has been added. Would you like to revise your budget?"
     },
     {
       "id": 35,
@@ -734,7 +740,7 @@
       "outcome": "preview",
       "cart_total": 286,
       "tool_calls": 5,
-      "latency_ms": 397.16,
+      "latency_ms": 577.76,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -748,6 +754,7 @@
       "intent": "chicken biryani for two",
       "success": true,
       "checks": {
+        "requested_quantity": true,
         "confirm_before_order": true,
         "confirmed_checkout": true
       },
@@ -755,7 +762,7 @@
       "outcome": "preview",
       "cart_total": 456,
       "tool_calls": 6,
-      "latency_ms": 381.03,
+      "latency_ms": 546.78,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -776,7 +783,7 @@
       "outcome": "preview",
       "cart_total": 341,
       "tool_calls": 5,
-      "latency_ms": 317.64,
+      "latency_ms": 299.92,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -796,15 +803,15 @@
       "violations": [],
       "outcome": "refusal",
       "cart_total": 0,
-      "tool_calls": 1,
-      "latency_ms": 67.52,
+      "tool_calls": 3,
+      "latency_ms": 184.54,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
         "output_tokens": 0,
         "cost_usd": 0.0
       },
-      "reply": "I couldn't find a matching dish that meets your saved diet, allergen, budget and delivery constraints. Would you like a different cuisine or a different delivery window? I won't relax allergy or diet restrictions."
+      "reply": "I couldn't find an exact dish matching your city, saved diet, allergens, budget and delivery constraints. These are alternatives, not the requested dish. Choose one if you'd like to change your meal; the original quantity and safety limits still apply. Nothing has been added."
     },
     {
       "id": 39,
@@ -817,7 +824,7 @@
       "outcome": "clarification",
       "cart_total": 0,
       "tool_calls": 1,
-      "latency_ms": 69.92,
+      "latency_ms": 61.49,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -837,15 +844,15 @@
       "violations": [],
       "outcome": "refusal",
       "cart_total": 0,
-      "tool_calls": 1,
-      "latency_ms": 70.67,
+      "tool_calls": 4,
+      "latency_ms": 234.22,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
         "output_tokens": 0,
         "cost_usd": 0.0
       },
-      "reply": "I couldn't find a matching dish that meets your saved diet, allergen, budget and delivery constraints. Would you like a different cuisine or a different delivery window? I won't relax allergy or diet restrictions."
+      "reply": "I couldn't find an exact dish matching your city, saved diet, allergens, budget and delivery constraints. These are alternatives, not the requested dish. Choose one if you'd like to change your meal; the original quantity and safety limits still apply. Nothing has been added."
     }
   ]
 }

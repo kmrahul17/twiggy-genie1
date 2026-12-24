@@ -11,8 +11,11 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python -m unittest tests.test_security -v
       - run: python evals/run_evals.py
+      - run: python evals/run_recovery.py
       - run: node --check web/app.js
       - uses: actions/upload-artifact@v4
         with:
           name: eval-report
-          path: evals/report.json
+          path: |
+            evals/report.json
+            evals/recovery_report.json

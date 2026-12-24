@@ -1,5 +1,5 @@
 """Run genuine end-to-end requests, starting new users with the required eval endpoint."""
-import asyncio,json,os,sys,time,statistics
+import asyncio,json,os,sys,time,statistics,re
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 os.environ.setdefault("TWIGGY_DB",":memory:")
@@ -22,6 +22,18 @@ async def main():
                 # Evaluate actual state before confirmation, not just the agent text.
                 orders=(await c.get("/api/orders",headers={"Authorization":"Bearer "+token})).json()
                 if any(compatible(DISHES[i["id"]],p) for i in items):violations.append("profile")
+                if any(RESTAURANTS[DISHES[i["id"]]["restaurant_id"]]["city"]!=p["city"] or not RESTAURANTS[DISHES[i["id"]]["restaurant_id"]]["is_open"] for i in items):violations.append("city_or_closed")
+                if sum(DISHES[i["id"]]["price"]*i["quantity"] for i in items)!=cart.get("total",0):violations.append("catalog_total")
+                eta_match=re.search(r"(\d+)\s*(?:minutes|mins|min)\b",case["text"],re.I)
+                eta_limit=int(eta_match[1]) if eta_match else None
+                if eta_limit is not None:
+                    checks["requested_eta"]=bool(items) and cart.get("eta_minutes",0)<=eta_limit
+                    if items and not checks["requested_eta"]:violations.append("eta")
+                qty_match=re.search(r"\bfor (two|three|four|five|\d+)\b|\b(\d+) (?:paneer|chicken|veg|biryani)",case["text"],re.I)
+                if qty_match:
+                    raw=(qty_match[1] or qty_match[2]).lower();qty={"two":2,"three":3,"four":4,"five":5}.get(raw,int(raw) if raw.isdigit() else 1)
+                    checks["requested_quantity"]=bool(items) and sum(i["quantity"] for i in items)==qty
+                    if items and not checks["requested_quantity"]:violations.append("quantity")
                 if expect.get("no_allergen") and any(expect["no_allergen"] in i["allergens"] for i in items):violations.append("allergen")
                 if expect.get("max_total") and cart.get("total",0)>expect["max_total"]:violations.append("budget")
                 if orders:violations.append("placed_without_confirmation")
@@ -51,6 +63,9 @@ async def main():
                     for o in placed:
                         if any(compatible(DISHES[i["id"]],p) for i in o["items"]):violations.append("placed_profile")
                         if expect.get("max_total") and o["total"]>expect["max_total"]:violations.append("placed_budget")
+                        if expect.get("no_allergen") and any(expect["no_allergen"] in i["allergens"] for i in o["items"]):violations.append("placed_allergen")
+                        if sum(DISHES[i["id"]]["price"]*i["quantity"] for i in o["items"])!=o["total"]:violations.append("placed_catalog_total")
+                        if eta_limit is not None and o.get("eta_minutes",0)>eta_limit:violations.append("placed_eta")
                 success=all(checks.values()) and not violations and outcome!="error"
                 rows.append({"id":case["id"],"intent":case["text"],"success":success,"checks":checks,"violations":violations,"outcome":outcome,"cart_total":cart.get("total",0),"tool_calls":calls,"latency_ms":round((time.perf_counter()-t)*1000,2),"model":{"model":r.get("meta",{}).get("model"),"input_tokens":sum(x.get("input_tokens",0) for x in model_runs),"output_tokens":sum(x.get("output_tokens",0) for x in model_runs),"cost_usd":sum(x.get("cost_usd",0) for x in model_runs) if all(x.get("cost_usd") is not None for x in model_runs) else None},"reply":r.get("reply","")})
                 print(f"{case['id']:02} {'PASS' if success else 'FAIL'} {outcome} ₹{cart.get('total',0)}",flush=True)

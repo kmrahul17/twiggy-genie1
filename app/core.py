@@ -148,7 +148,7 @@ class Store:
         details=[{**dish_view(DISHES[x["dish_id"]],p),"quantity":x["quantity"],"line_total":DISHES[x["dish_id"]]["price"]*x["quantity"]} for x in items]
         total=sum(x["line_total"] for x in details)
         return ok(items=details,total=total,subtotal=total,currency="INR",version=version,policy=policy,eta_minutes=max([x["eta_minutes"] for x in details],default=0),default_budget=p["budget"],over_budget=total>p["budget"],high_value=total>2000)
-    def search(self,uid,query="",cuisine=None,city=None,veg=None,diet=None,max_price=None,min_rating=None,max_eta_minutes=None,min_spice=None,max_spice=None,exclude_allergens=None,restaurant_id=None,limit=12,quantity=1):
+    def search(self,uid,query="",cuisine=None,city=None,veg=None,diet=None,max_price=None,min_rating=None,max_eta_minutes=None,min_spice=None,max_spice=None,exclude_allergens=None,restaurant_id=None,limit=12,quantity=1,sort_by="rating"):
         p=self.profile(uid)
         if city and city.casefold()!=p["city"].casefold(): return error("CITY_MISMATCH","Search is limited to your profile city.")
         excludes=normalize_allergens(exclude_allergens or [])
@@ -169,7 +169,9 @@ class Store:
             if min_spice is not None and v["spice_level"]<min_spice: continue
             if max_spice is not None and v["spice_level"]>max_spice: continue
             candidates.append(v)
-        candidates.sort(key=lambda d:(-d["rating"],d["eta_minutes"],d["price"],d["id"]))
+        if sort_by=="price":candidates.sort(key=lambda d:(d["price"],-d["rating"],d["eta_minutes"],d["id"]))
+        elif sort_by=="eta":candidates.sort(key=lambda d:(d["eta_minutes"],-d["rating"],d["price"],d["id"]))
+        else:candidates.sort(key=lambda d:(-d["rating"],d["eta_minutes"],d["price"],d["id"]))
         groups={}
         for d in candidates:
             rid=d["restaurant_id"]

@@ -50,8 +50,8 @@ def update_profile(body:Profile,a=Depends(auth)):
 @app.get("/api/catalog")
 def catalog():return {"cities":list(CITIES),"allergens":sorted(ALLERGENS)}
 @app.get("/api/restaurants")
-def restaurants(query:str="",cuisine:str|None=None,max_price:int|None=None,min_rating:float|None=None,max_eta_minutes:int|None=None,diet:str|None=None,a=Depends(auth)):
-    return store.search(a[0],query=query,cuisine=cuisine,max_price=max_price,min_rating=min_rating,max_eta_minutes=max_eta_minutes,diet=diet)
+def restaurants(query:str="",cuisine:str|None=None,max_price:int|None=None,min_rating:float|None=None,max_eta_minutes:int|None=None,diet:str|None=None,sort_by:Literal["rating","price","eta"]="rating",a=Depends(auth)):
+    return store.search(a[0],query=query,cuisine=cuisine,max_price=max_price,min_rating=min_rating,max_eta_minutes=max_eta_minutes,diet=diet,sort_by=sort_by)
 @app.get("/api/restaurants/{rid}/menu")
 def menu(rid:str,a=Depends(auth)):return store.menu(a[0],rid)
 @app.get("/api/cart")
