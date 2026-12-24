@@ -1,7 +1,7 @@
 """Run against a locally launched server: python tests/browser_smoke.py."""
 import os, subprocess, tempfile, time, socket, sys
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 ROOT=Path(__file__).resolve().parents[1]
 with socket.socket() as sock:sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]
 base=f"http://127.0.0.1:{port}"
@@ -15,7 +15,8 @@ with tempfile.TemporaryDirectory() as temp:
             for _ in range(30):
                 try:page.goto(base,timeout=1000);break
                 except Exception:time.sleep(.2)
-            page.locator("#health").get_by_text("System online",exact=True).wait_for(timeout=10000)
+            expect(page.locator("#health")).to_have_text("System online",timeout=10000)
+            page.wait_for_function("document.querySelector('.food-hero img').complete && document.querySelector('.food-hero img').naturalWidth > 0")
             page.locator("#budget").fill("1000")
             page.locator('#allergens input[value="peanut"]').check()
             page.locator("#start").click()
@@ -36,6 +37,13 @@ with tempfile.TemporaryDirectory() as temp:
             assert not errors,errors
             page.set_viewport_size({"width":390,"height":844})
             assert page.locator("#message").is_visible()
+            page.locator("#mobileMenu").click()
+            assert page.locator("#sidebar").get_attribute("class").find("drawer-open") >= 0
+            page.keyboard.press("Escape")
+            page.locator("#mobileCart").click()
+            assert "drawer-open" in page.locator("#cartPanel").get_attribute("class")
+            page.locator("#closeCart").click()
+            assert "drawer-open" not in page.locator("#cartPanel").get_attribute("class")
             print("PASS: Chromium demo onboarding, chat, real MCP trace, preview, confirmation, cart, tracking, history, profile, mobile composer.")
             browser.close()
     finally:proc.terminate();proc.wait(timeout=10)
