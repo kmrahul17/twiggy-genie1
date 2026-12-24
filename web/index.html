@@ -9,7 +9,7 @@
 <body>
 <header class="topbar">
   <a class="brand" href="/" aria-label="Twiggy Genie"><span class="brandmark">✳</span><span>twiggy<span class="brand-dot">.</span> <small>genie</small></span></a>
-  <div class="top-actions"><button id="mobileMenu" class="mobile-control outline hidden" aria-label="Open workspace menu" aria-expanded="false">☰</button><button id="mobileCart" class="mobile-control outline hidden" aria-label="Open cart" aria-expanded="false">Cart <span id="mobileCount">0</span></button><span class="connection"><i></i> <span id="health">Connecting</span></span><button id="profileBtn" class="outline">Profile</button><button id="logout" class="ghost hidden">Sign out</button></div>
+  <div class="top-actions"><button id="mobileMenu" class="mobile-control outline hidden" aria-label="Open workspace menu" aria-expanded="false">☰</button><button id="mobileCart" class="mobile-control outline hidden" aria-label="Open cart" aria-expanded="false">Cart <span id="mobileCount" class="hidden">0</span></button><span class="connection"><i></i> <span id="health">Connecting</span></span><button id="profileBtn" class="outline">Profile</button><button id="logout" class="ghost hidden">Sign out</button></div>
 </header>
 <main id="authScreen" class="auth-layout">
   <section class="intro">
@@ -59,9 +59,9 @@
     <div class="composer-foot">Genie verifies menu data before ordering. <span>Simulated checkout · No real payments.</span></div>
   </section>
   <aside class="cart-panel" id="cartPanel" aria-label="Your cart">
-    <div class="cart-head"><div><div class="eyebrow">LIVE ORDER DRAFT</div><h2>Your cart <span id="cartCount">0</span></h2></div><button class="drawer-close ghost" id="closeCart" aria-label="Close cart">✕</button></div>
+    <div class="cart-head"><div><div class="eyebrow">ORDER DRAFT</div><h2>Your cart <span id="cartCount" class="hidden">0</span></h2></div><button class="drawer-close ghost" id="closeCart" aria-label="Close cart">✕</button></div>
     <div id="cartItems" class="cart-items"></div>
-    <div id="cartTotals" class="cart-totals hidden"><div><span>Subtotal</span><strong id="subtotal">₹0</strong></div><div><span>Estimated delivery</span><strong id="eta">—</strong></div><div class="total"><span>Total</span><strong id="total">₹0</strong></div><div id="budgetWarning"></div></div>
+    <div id="cartTotals" class="cart-totals hidden"><div><span>Subtotal</span><strong id="subtotal">₹0</strong></div><div><span>Estimated delivery</span><strong id="eta">—</strong></div><div class="total"><span>Total</span><strong id="total">₹0</strong></div><div id="budgetWarning"></div><button id="reviewCart" class="outline review-cart" type="button">Review order <span aria-hidden="true">→</span></button></div>
     <div class="safety-card"><div class="safety-icon">✓</div><div><strong>Safety checks</strong><p>Every cart mutation rechecks your diet, allergens and restaurant availability. Prices come from the catalog.</p></div></div>
     <div id="tracking" class="tracking hidden"><div class="eyebrow">ORDER TRACKING</div><h3 id="trackId"></h3><div id="timeline"></div><button id="cancelBtn" class="outline">Cancel order</button></div>
   </aside>

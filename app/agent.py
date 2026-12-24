@@ -22,7 +22,7 @@ def fallback_plan(message,state):
     if re.fullmatch(r"(yes|y|yes please|confirm|confirm order|place it|haan|ha|sure|go ahead|proceed|confirm again|yes confirm|yes place order)[.! ]*",s):plan["action"]="confirm";return plan
     if re.fullmatch(r"(no|no thanks|not now|don't order|cancel checkout|nahi)[.! ]*",s):plan["action"]="decline";return plan
     if text in {"add it","add one","add to cart","add to existing cart","add to my cart","add to existing","start a new cart","start new cart","new cart","replace cart"}:plan["action"]="resolve_cart";return plan
-    if text in {"preview", "preview cart", "checkout", "review cart", "show cart"}:plan["action"]="preview";return plan
+    if text in {"preview", "preview cart", "preview my cart", "checkout", "review cart", "review my cart", "show cart", "show my cart"}:plan["action"]="preview";return plan
     if re.search(r"\b(track|status|where is my order|delivery status)\b",s):plan["action"]="track";return plan
     if "cancel" in text and "order" in text:plan["action"]="cancel";return plan
     if re.search(r"\b(clear|empty)\b.*\bcart\b",s):plan["action"]="clear";return plan

@@ -121,6 +121,24 @@ class Security(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await c.put(self.base+"/api/profile",json=new,headers={"Authorization":"Bearer "+token})).status_code,200)
             self.assertEqual((await self.tool(token,"view_cart"))["items"],[])
             self.assertFalse((await self.tool(token,"place_order",confirmation_id=cid))["ok"])
+    async def test_cart_review_after_direct_edit(self):
+        t=await self.token(budget=500)
+        first=await self.chat(t,"something spicy vegetarian under 300")
+        self.assertEqual(first["outcome"],"preview")
+        item=first["cart"]["items"][0]
+        async with httpx.AsyncClient(trust_env=False) as c:
+            r=await c.post(self.base+"/api/cart",headers={"Authorization":"Bearer "+t},json={"dish_id":item["id"],"operation":"set","quantity":2})
+            self.assertTrue(r.json()["ok"],r.text)
+        stale=await self.chat(t,"yes")
+        self.assertFalse((stale.get("order") or {}).get("ok",False))
+        for phrase in ("preview my cart","review my cart","review cart"):
+            refreshed=await self.chat(t,phrase)
+            self.assertEqual(refreshed["outcome"],"preview")
+            self.assertEqual(refreshed["preview"]["items"][0]["quantity"],2)
+            self.assertEqual([x["name"] for x in refreshed["trace"]],["preview_order"])
+        placed=await self.chat(t,"yes")
+        self.assertEqual(placed["outcome"],"placed")
+        self.assertEqual(placed["cart"]["items"],[])
     async def test_genie_multi_turn(self):
         t=await self.token(budget=100000)
         first=await self.chat(t,"something spicy vegetarian under 500")

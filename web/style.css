@@ -136,3 +136,18 @@ dialog{width:min(94vw,520px);border:1px solid var(--line);border-radius:18px;pad
 }
 @media(max-width:360px){.brand small{display:none}.top-actions .outline,.top-actions .ghost{padding:7px}.intro h1{font-size:36px}.fieldrow{grid-template-columns:1fr}.quick-grid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* Final checkout polish: minimal empty state and explicit re-review. */
+.empty{padding:34px 8px 26px;display:grid;justify-items:center;gap:9px}
+.empty strong{color:var(--ink);font-size:14px}
+.empty-hint{max-width:220px;line-height:1.6;margin:0;color:var(--muted);font-size:12px}
+.bag-icon{position:relative;width:53px;height:53px;border-radius:17px;background:var(--peach);margin:0 auto 7px}
+.bag-icon::before{content:"";position:absolute;width:23px;height:24px;border:2px solid var(--orange-dark);border-radius:5px;left:14px;top:17px}
+.bag-icon::after{content:"";position:absolute;width:10px;height:11px;border:2px solid var(--orange-dark);border-bottom:0;border-radius:8px 8px 0 0;top:10px;left:21px}
+.empty-action{margin-top:5px;padding:8px 14px;color:var(--orange-dark);font-size:12px}
+.review-cart{width:100%;display:flex;align-items:center;justify-content:space-between;color:var(--orange-dark);border-color:#eed5c3;margin-top:10px}
+.order-preview.stale{background:#f7f6f3;border-color:var(--line)}
+.order-preview.stale h4{color:var(--muted)}
+.order-preview.stale .preview-status{font-size:12px}
+.quick span{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:var(--peach);color:var(--orange-dark);font-size:19px;font-weight:650}
+.quick{background:linear-gradient(155deg,#fff 70%,#fcfaf7);box-shadow:0 2px 7px #3c201304}
