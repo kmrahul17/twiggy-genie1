@@ -148,7 +148,7 @@ class Store:
         details=[{**dish_view(DISHES[x["dish_id"]],p),"quantity":x["quantity"],"line_total":DISHES[x["dish_id"]]["price"]*x["quantity"]} for x in items]
         total=sum(x["line_total"] for x in details)
         return ok(items=details,total=total,subtotal=total,currency="INR",version=version,policy=policy,eta_minutes=max([x["eta_minutes"] for x in details],default=0),default_budget=p["budget"],over_budget=total>p["budget"],high_value=total>2000)
-    def search(self,uid,query="",cuisine=None,city=None,veg=None,diet=None,max_price=None,min_rating=None,max_eta_minutes=None,min_spice=None,max_spice=None,exclude_allergens=None,restaurant_id=None,limit=12,quantity=1,sort_by="rating"):
+    def search(self,uid,query="",cuisine=None,city=None,veg=None,diet=None,max_price=None,min_rating=None,max_eta_minutes=None,min_spice=None,max_spice=None,exclude_allergens=None,restaurant_id=None,limit=12,quantity=1,sort_by="rating",dish_only=False):
         p=self.profile(uid)
         if city and city.casefold()!=p["city"].casefold(): return error("CITY_MISMATCH","Search is limited to your profile city.")
         excludes=normalize_allergens(exclude_allergens or [])
@@ -159,7 +159,7 @@ class Store:
             if r["city"]!=p["city"] or not r["is_open"]: continue
             if restaurant_id and r["id"]!=restaurant_id: continue
             if cuisine and normalized(cuisine)!=normalized(r["cuisine"]): continue
-            if query and not (all(word in normalized(d["name"]) for word in query.split()) or all(word in normalized(r["name"]) for word in query.split())): continue
+            if query and not (all(word in normalized(d["name"]) for word in query.split()) or (not dish_only and all(word in normalized(r["name"]) for word in query.split()))): continue
             if veg is True and d["veg_type"]!="veg": continue
             if compatible(d,p,excludes,diet): continue
             v=dish_view(d,p)
@@ -210,7 +210,7 @@ class Store:
                     if not replace_dish_id or not any(x["dish_id"]==replace_dish_id for x in items):return error("NOT_FOUND","Item to replace is not in the cart")
                     items=[x for x in items if x["dish_id"]!=replace_dish_id]
                 old=next((x for x in items if x["dish_id"]==dish_id),None)
-                new=0 if operation=="remove" else quantity if operation in {"set","replace"} else quantity+(old["quantity"] if old else 0)
+                new=0 if operation=="remove" else quantity if operation=="set" else quantity+(old["quantity"] if old else 0)
                 if new>100:return error("INVALID_QUANTITY","Too many units")
                 items=[x for x in items if x["dish_id"]!=dish_id]
                 if new:items.append({"dish_id":dish_id,"quantity":new})

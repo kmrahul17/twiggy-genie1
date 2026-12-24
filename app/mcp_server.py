@@ -67,9 +67,9 @@ def user():
     return token.client_id
 def result(value):return Result(**value)
 @mcp.tool()
-def search_restaurants(query:str="", cuisine:str|None=None, city:str|None=None, veg:bool|None=None, diet:Diet|None=None, max_price:Annotated[int|None,Field(ge=1)]=None, min_rating:Annotated[float|None,Field(ge=0,le=5)]=None, max_eta_minutes:Annotated[int|None,Field(ge=1)]=None, min_spice:Annotated[int|None,Field(ge=0,le=5)]=None,max_spice:Annotated[int|None,Field(ge=0,le=5)]=None,exclude_allergens:list[str]|None=None,restaurant_id:str|None=None,limit:Annotated[int,Field(ge=1,le=50)]=12,quantity:Annotated[int,Field(ge=1,le=100)]=1,sort_by:Literal["rating","price","eta"]="rating")->Result:
-    """Find open restaurants and compatible dishes in the authenticated user's city. max_price is total for quantity. Search query matches dish or restaurant name. Sort by rating (default), price or ETA."""
-    return result(store.search(user(),query,cuisine,city,veg,diet,max_price,min_rating,max_eta_minutes,min_spice,max_spice,exclude_allergens,restaurant_id,limit,quantity,sort_by))
+def search_restaurants(query:str="", cuisine:str|None=None, city:str|None=None, veg:bool|None=None, diet:Diet|None=None, max_price:Annotated[int|None,Field(ge=1)]=None, min_rating:Annotated[float|None,Field(ge=0,le=5)]=None, max_eta_minutes:Annotated[int|None,Field(ge=1)]=None, min_spice:Annotated[int|None,Field(ge=0,le=5)]=None,max_spice:Annotated[int|None,Field(ge=0,le=5)]=None,exclude_allergens:list[str]|None=None,restaurant_id:str|None=None,limit:Annotated[int,Field(ge=1,le=50)]=12,quantity:Annotated[int,Field(ge=1,le=100)]=1,sort_by:Literal["rating","price","eta"]="rating",dish_only:bool=False)->Result:
+    """Find open restaurants and compatible dishes in the authenticated user's city. max_price is total for quantity. Search query matches dish or restaurant name; dish_only restricts it to dish names. Sort by rating (default), price or ETA."""
+    return result(store.search(user(),query,cuisine,city,veg,diet,max_price,min_rating,max_eta_minutes,min_spice,max_spice,exclude_allergens,restaurant_id,limit,quantity,sort_by,dish_only))
 @mcp.tool()
 def get_menu(restaurant_id:str)->Result:
     """Get a restaurant by exact original Rxxx ID, dishes, allergen labels, and eligibility."""

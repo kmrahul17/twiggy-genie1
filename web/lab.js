@@ -96,6 +96,20 @@ function drawReport(reports) {
     const r=reports.recovery;
     $("recovery").append(node("strong",r.successes+"/"+r.cases+" separate recovery cases passed. "),document.createTextNode(r.exact_catalog_blocked+" exact requests lacked catalog matches. Recovery uses explicit user-approved alternatives or revised constraints."));
   }
+  if (reports.unseen && reports.unseen_baseline) {
+    const after=reports.unseen,before=reports.unseen_baseline,box=$("unseenRegression");
+    box.append(node("strong","Multi-turn regression: "+before.passed+"/"+before.cases+" before → "+after.passed+"/"+after.cases+" after. "),document.createTextNode("Separate recorded local test suite; not a hidden-test score. "));
+    const details=node("details"), list=node("ul",undefined,"check-list");
+    details.append(node("summary","Inspect the actual before/after cases"));
+    for (const result of after.results) {
+      const old=before.results.find(x=>x.name===result.name), li=node("li");
+      li.append(node("strong",result.name+" — "+(old?.passed?"pass":"fail")+" → "+(result.passed?"pass":"fail")),node("p",result.messages.join(" → ")));
+      const checks=node("ul",undefined,"check-list");
+      for (const [k,v] of Object.entries(result.checks)) checks.append(node("li",(v?"✓ ":"✕ ")+k,v?"check-pass":"check-fail"));
+      li.append(checks);list.append(li);
+    }
+    details.append(list);box.append(details);
+  }
   drawRows();
 }
 function drawRows() {

@@ -41,3 +41,8 @@ Review code, run browser smoke on a real browser, configure public hosting with 
 ## Safety Lab demo
 
 Open /lab and run all cases. Expand the stale-preview or high-value scenario and explain how cart version and approval flags are checked in the same Store used by MCP. The lab calls the actual commerce layer on fresh in-memory SQLite databases, not the production user's cart or a mock server. The separate TCP integration suite covers MCP transport. The 40-intent report underneath is the recorded deterministic-planner benchmark; the six user-approved recovery flows are not added to the strict success count. Do not claim live-model or real-world allergen safety from these numbers.
+
+
+## Explain one real eval failure
+
+Run the separate multi-turn regression from Safety Lab. Before the fix, “order chilli paneer,” then “make it two, no dairy” ignored the new allergy because the quantity parser returned early; the agent could then offer an unsafe preview relative to the new request. After the fix the parser retains the constraints, the commerce gate refuses the mutation, and the chat approval is invalidated. Reviewing the old draft must also respect those restrictions. The same 10 regression cases measured 1/10 before and 10/10 after; this is a development suite, not a claimed score on judge-hidden tasks. The official 40-case strict score stays separate.

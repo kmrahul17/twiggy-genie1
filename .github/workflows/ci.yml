@@ -12,6 +12,7 @@ jobs:
       - run: python -m unittest tests.test_security tests.test_safety_lab -v
       - run: python evals/run_evals.py
       - run: python evals/run_recovery.py
+      - run: python evals/run_unseen.py --require-pass
       - run: node --check web/app.js
       - run: node --check web/lab.js
       - uses: actions/upload-artifact@v4
@@ -20,3 +21,4 @@ jobs:
           path: |
             evals/report.json
             evals/recovery_report.json
+            evals/unseen_report.json

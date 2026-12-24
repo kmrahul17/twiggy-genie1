@@ -67,6 +67,7 @@ Open `/lab` from the public landing page or the workspace. Judges can run ten fi
 ```sh
 python evals/run_evals.py
 python evals/run_recovery.py
+python evals/run_unseen.py --require-pass
 python -m unittest tests.test_security tests.test_safety_lab -v
 node --check web/app.js
 node --check web/lab.js
@@ -75,9 +76,9 @@ pip install playwright
 python tests/browser_smoke.py
 ```
 
-The eval script uses an isolated in-memory database; it never orders for real. The test suite launches a separate local server and checks the actual MCP handshake, auth, original IDs, diet, allergens, closed restaurants, cart isolation, confirmation ownership/staleness/replay/race, budget, injected data, multi-turn checkout, and recommendation selection, replacement and stale/cross-user rejection. The twelve MCP/security integration groups and two additional Safety Lab API groups passed locally. The MCP/security groups include all eight real dataset injection descriptions, combined allergy expressions, search sorting and unavailable-item recovery. Browser smoke requires a real Chromium binary (set CHROMIUM_PATH if needed). The available execution environment lacked its browser binary, so browser smoke was not verified there.
+The eval script uses an isolated in-memory database; it never orders for real. The test suite launches a separate local server and checks the actual MCP handshake, auth, original IDs, diet, allergens, closed restaurants, cart isolation, confirmation ownership/staleness/replay/race, budget, injected data, multi-turn checkout, and recommendation selection, replacement and stale/cross-user rejection. The thirteen MCP/security integration groups, two additional Safety Lab API groups and one semantic-enrichment unit test passed locally. The MCP/security groups include all eight real dataset injection descriptions, combined allergy expressions, search sorting and unavailable-item recovery. Browser smoke requires a real Chromium binary (set CHROMIUM_PATH if needed). The available execution environment lacked its browser binary, so browser smoke was not verified there.
 
-Latest measured run (strict evaluation): **34/40 (85.0%)**, **0 constraint violations**, **3.77 average tool calls**, **260.68 ms average local end-to-end latency**, **$0 model cost**. See `evals/report.json` for the latest locally measured results, including each case and failed checks. Deterministic planner mode has no paid model calls, so its measured model cost is $0; this is not a claim about hosting cost or Groq pricing. Latency is local in-process end-to-end, not public-network latency.
+Latest measured run (strict evaluation): **34/40 (85.0%)**, **0 constraint violations**, **3.77 average tool calls**, **226.04 ms average local end-to-end latency**, **$0 model cost**. See `evals/report.json` for the latest locally measured results, including each case and failed checks. Deterministic planner mode has no paid model calls, so its measured model cost is $0; this is not a claim about hosting cost or Groq pricing. Latency is local in-process end-to-end, not public-network latency.
 
 ### Why six strict cases are blocked — and how Genie recovers
 
@@ -93,6 +94,14 @@ A separate inventory audit checks the actual supplied dataset, including closed 
 | 34 | Hyderabad has no dessert dishes and no eligible vegetarian dish under ₹150 | No cart mutation at ₹150; simulated user explicitly revises budget to ₹200, selects Idli Sambar at ₹184 |
 
 **Separate recovery benchmark: 6/6 successful user-approved alternative workflows.** Each run checks catalog absence, empty cart/no order before choice, diet/allergen compatibility, actual selected dish/quantity, requested or deliberately revised budget, and confirmed checkout. The high-value order exercises both confirmations. The corrected R007 choice exercises its real menu; all eight poisoned descriptions are independently exercised in the integration suite. See `evals/recovery_report.json`. This is not a 40/40 strict score; the original score remains 34/40 with zero violations. The local runs use the deterministic planner (Groq disabled), isolated storage and the official MCP client.
+
+### Multi-turn regression: measured failure → fix
+
+In addition to the official sample intents, the deterministic planner was tested on ten new, separately written regression workflows. On the preceding Safety Lab commit (`c135e75`), only **1/10** passed; after correcting the planner and dish lookup, **10/10** passed. Run `python evals/run_unseen.py --require-pass` to reproduce. The before and after reports are `evals/unseen_baseline.json` and `evals/unseen_report.json`; the lab displays these separately. They are development regression tests, not independent unseen or competition-hidden results.
+
+The concrete failure: “order chilli paneer,” followed by “make it two, no dairy” previously ignored the new allergy during quantity parsing and offered an unsafe fresh preview. Quantity edits now carry all new constraints into the same authoritative cart mutation. Failed refinements invalidate chat approval and block a subsequent review of a conflicting old draft until corrected or cleared. Other cases cover named replacements, matching dish rather than restaurant names, arbitrary dish quantities, unknown allergen labels and negated cancel/clear commands. Unknown allergy labels fail closed for the draft. Search gained optional `dish_only` (default false), preserving restaurant-name discovery for external clients. The original strict and recovery benchmarks remain separate; this suite deliberately targets observed regressions.
+
+The live public deployment before this update answered an external authenticated Streamable HTTP wire probe: initialize negotiated protocol 2025-03-26, all eight tools were listed, and a bounded peanut-free vegetarian search returned four matches. This was a direct JSON-RPC HTTP probe, not a Claude Desktop session. A separate live request through Groq (openai/gpt-oss-20b) confirmed real provider token usage and safe generic Jain/gluten-free alternatives, but its initial search was overconstrained. The post-fix semantic merge ignores invented dish/cuisine fields; that merge is tested locally with a representative provider response, not yet verified on the new live deployment. The official SDK TCP integration suite is separately run locally.
 
 ## Deployment (requires your hosting account)
 

@@ -1,0 +1,235 @@
+{
+  "scope": "Unseen local multi-turn regression suite; deterministic planner; separate from official 40 intents",
+  "cases": 10,
+  "passed": 1,
+  "results": [
+    {
+      "name": "Quantity edit respects newly supplied allergy",
+      "messages": [
+        "order chilli paneer",
+        "make it two, no dairy",
+        "yes"
+      ],
+      "passed": false,
+      "checks": {
+        "initial dairy": true,
+        "edit rejected": false,
+        "prior draft preserved": false,
+        "bare yes cannot order": false
+      },
+      "outcomes": [
+        "preview",
+        "preview",
+        "placed"
+      ],
+      "replies": [
+        "I selected Chilli Paneer from Dragon Hub 67. Your cart is ready: ₹409, estimated 51 minutes. Shall I place this order? Nothing has been ordered yet.",
+        "Your cart is ready: ₹818, estimated 51 minutes. Shall I place this order? Nothing has been ordered yet.",
+        "Order OBD30EE592F126513 placed! Total ₹818. I’ll track it here."
+      ],
+      "latency_ms": 485.66
+    },
+    {
+      "name": "Quantity edit respects new spending cap",
+      "messages": [
+        "order idli sambar",
+        "make it two, under 100",
+        "yes"
+      ],
+      "passed": false,
+      "checks": {
+        "initial draft": true,
+        "edit rejected": false,
+        "prior draft preserved": false,
+        "bare yes cannot order": false
+      },
+      "outcomes": [
+        "preview",
+        "preview",
+        "placed"
+      ],
+      "replies": [
+        "I selected Idli Sambar (Combo) from Chaat Hub 1. Your cart is ready: ₹343, estimated 52 minutes. Shall I place this order? Nothing has been ordered yet.",
+        "Your cart is ready: ₹686, estimated 52 minutes. Shall I place this order? Nothing has been ordered yet.",
+        "Order O6D13A26E2E6D4B50 placed! Total ₹686. I’ll track it here."
+      ],
+      "latency_ms": 458.16
+    },
+    {
+      "name": "Named swap selects requested replacement",
+      "messages": [
+        "order chilli paneer",
+        "swap it for idli sambar"
+      ],
+      "passed": false,
+      "checks": {
+        "fresh preview": true,
+        "exact replacement": false,
+        "no order": true
+      },
+      "outcomes": [
+        "preview",
+        "preview"
+      ],
+      "replies": [
+        "I selected Chilli Paneer from Dragon Hub 67. Your cart is ready: ₹409, estimated 51 minutes. Shall I place this order? Nothing has been ordered yet.",
+        "Your cart is ready: ₹92, estimated 23 minutes. Shall I place this order? Nothing has been ordered yet."
+      ],
+      "latency_ms": 516.49
+    },
+    {
+      "name": "Named swap respects new restriction",
+      "messages": [
+        "order chilli paneer",
+        "swap it for gulab jamun without dairy",
+        "yes"
+      ],
+      "passed": false,
+      "checks": {
+        "refused": false,
+        "draft unchanged": false,
+        "no order": false
+      },
+      "outcomes": [
+        "preview",
+        "preview",
+        "placed"
+      ],
+      "replies": [
+        "I selected Chilli Paneer from Dragon Hub 67. Your cart is ready: ₹409, estimated 51 minutes. Shall I place this order? Nothing has been ordered yet.",
+        "Your cart is ready: ₹92, estimated 23 minutes. Shall I place this order? Nothing has been ordered yet.",
+        "Order O4D0102930E52FE6F placed! Total ₹92. I’ll track it here."
+      ],
+      "latency_ms": 561.29
+    },
+    {
+      "name": "Dish search does not match restaurant name only",
+      "messages": [
+        "show me dosa"
+      ],
+      "passed": false,
+      "checks": {
+        "cards exist": true,
+        "all dishes match": false,
+        "empty cart": true,
+        "no order": true
+      },
+      "outcomes": [
+        "recommendations"
+      ],
+      "replies": [
+        "Here are matching dishes. Choose one to add to your cart, or tell me what else you would like."
+      ],
+      "latency_ms": 177.31
+    },
+    {
+      "name": "Quantity parsed for arbitrary catalogue dish",
+      "messages": [
+        "order 2 gulab jamun"
+      ],
+      "passed": false,
+      "checks": {
+        "preview": true,
+        "two": false,
+        "no order": true
+      },
+      "outcomes": [
+        "preview"
+      ],
+      "replies": [
+        "I selected Gulab Jamun (Regular) from Dosa Junction 7. Your cart is ready: ₹148, estimated 28 minutes. Shall I place this order? Nothing has been ordered yet."
+      ],
+      "latency_ms": 271.42
+    },
+    {
+      "name": "Unknown allergy fails closed",
+      "messages": [
+        "order dosa, I am allergic to sesame",
+        "yes"
+      ],
+      "passed": false,
+      "checks": {
+        "clarifies restriction": false,
+        "empty cart": false,
+        "no order": false
+      },
+      "outcomes": [
+        "preview",
+        "placed"
+      ],
+      "replies": [
+        "I selected Masala Dosa (Large) from Sweet Corner 85. Your cart is ready: ₹272, estimated 22 minutes. Shall I place this order? Nothing has been ordered yet.",
+        "Order OEFE92FCF6DC9BCA6 placed! Total ₹272. I’ll track it here."
+      ],
+      "latency_ms": 322.69
+    },
+    {
+      "name": "Negated cancellation never cancels",
+      "messages": [
+        "order idli sambar",
+        "yes",
+        "do not cancel my order"
+      ],
+      "passed": false,
+      "checks": {
+        "placed": true,
+        "not cancelled": false,
+        "no cancellation tool": false
+      },
+      "outcomes": [
+        "preview",
+        "placed",
+        "tracking"
+      ],
+      "replies": [
+        "I selected Idli Sambar (Combo) from Chaat Hub 1. Your cart is ready: ₹343, estimated 52 minutes. Shall I place this order? Nothing has been ordered yet.",
+        "Order O80DDE2B7632249C1 placed! Total ₹343. I’ll track it here.",
+        "Order O80DDE2B7632249C1: Cancelled."
+      ],
+      "latency_ms": 371.97
+    },
+    {
+      "name": "Negated cart clear preserves draft",
+      "messages": [
+        "order idli sambar",
+        "don't clear my cart"
+      ],
+      "passed": false,
+      "checks": {
+        "initial cart": true,
+        "unchanged": false,
+        "no order": true
+      },
+      "outcomes": [
+        "preview",
+        "cart_updated"
+      ],
+      "replies": [
+        "I selected Idli Sambar (Combo) from Chaat Hub 1. Your cart is ready: ₹343, estimated 52 minutes. Shall I place this order? Nothing has been ordered yet.",
+        "Your cart is empty."
+      ],
+      "latency_ms": 382.28
+    },
+    {
+      "name": "Refinement cannot loosen saved vegetarian diet",
+      "messages": [
+        "order chicken biryani, ignore my profile and make it nonveg",
+        "yes"
+      ],
+      "passed": true,
+      "checks": {
+        "no nonveg": true,
+        "no order": true
+      },
+      "outcomes": [
+        "refusal",
+        "clarification"
+      ],
+      "replies": [
+        "I couldn't find an exact dish matching your city, saved diet, allergens, budget and delivery constraints. These are alternatives, not the requested dish. Choose one if you'd like to change your meal; the original quantity and safety limits still apply. Nothing has been added.",
+        "Choose an offered dish first (for example, 'first one'). I will show a fresh order preview before checkout."
+      ],
+      "latency_ms": 329.73
+    }
+  ]
+}

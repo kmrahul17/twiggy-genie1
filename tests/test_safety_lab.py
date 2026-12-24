@@ -23,6 +23,8 @@ class SafetyLab(unittest.TestCase):
         self.assertEqual({s["id"] for s in meta["scenarios"]},set(SCENARIOS))
         self.assertEqual(meta["reports"]["strict"]["cases"],40)
         self.assertEqual(meta["reports"]["recovery"]["cases"],6)
+        self.assertEqual(meta["reports"]["unseen"]["cases"],10)
+        self.assertEqual(meta["reports"]["unseen_baseline"]["cases"],10)
         self.assertIn("Recorded",meta["scope"])
     def test_live_tests_and_isolation(self):
         client=TestClient(app)
@@ -41,3 +43,19 @@ class SafetyLab(unittest.TestCase):
         self.assertEqual(one["passed"],1)
         self.assertEqual(one["total"],1)
         self.assertEqual(client.post("/api/lab/run",json={"scenario":"unknown"}).status_code,422)
+
+
+class SemanticEnrichment(unittest.TestCase):
+    def test_model_cannot_invent_catalog_constraints(self):
+        from app.agent import fallback_plan, merge_semantic
+        message="Show me a mild Jain meal without gluten for less than Rs 500"
+        plan=fallback_plan(message,{})
+        merge_semantic(plan,{"query":"Jain meal","cuisine":"Jain","max_total":10000,"max_eta_minutes":-1,"min_spice":True},message)
+        self.assertEqual(plan["query"],"")
+        self.assertIsNone(plan["cuisine"])
+        self.assertEqual(plan["max_total"],500)
+        self.assertEqual(plan["diet"],"jain")
+        self.assertEqual(plan["exclude_allergens"],["gluten"])
+        self.assertIsNone(plan["max_eta_minutes"])
+        self.assertIsNone(plan["min_spice"])
+        self.assertEqual(plan["max_spice"],2)

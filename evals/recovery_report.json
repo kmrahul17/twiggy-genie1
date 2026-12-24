@@ -26,7 +26,7 @@
       },
       "success": true,
       "tool_calls": 8,
-      "latency_ms": 706.96
+      "latency_ms": 735.49
     },
     {
       "id": 6,
@@ -50,7 +50,7 @@
       },
       "success": true,
       "tool_calls": 7,
-      "latency_ms": 493.91
+      "latency_ms": 492.51
     },
     {
       "id": 15,
@@ -73,7 +73,7 @@
       },
       "success": true,
       "tool_calls": 8,
-      "latency_ms": 560.75
+      "latency_ms": 532.86
     },
     {
       "id": 20,
@@ -96,7 +96,7 @@
       },
       "success": true,
       "tool_calls": 8,
-      "latency_ms": 555.65
+      "latency_ms": 515.25
     },
     {
       "id": 29,
@@ -119,7 +119,7 @@
       },
       "success": true,
       "tool_calls": 8,
-      "latency_ms": 570.44
+      "latency_ms": 585.5
     },
     {
       "id": 34,
@@ -144,7 +144,7 @@
       },
       "success": true,
       "tool_calls": 10,
-      "latency_ms": 710.86
+      "latency_ms": 741.28
     }
   ]
 }

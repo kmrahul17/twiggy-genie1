@@ -148,7 +148,7 @@ def run_lab(scenario):
 
 def saved_reports():
     reports={}
-    for name,filename in (("strict","report.json"),("recovery","recovery_report.json")):
+    for name,filename in (("strict","report.json"),("recovery","recovery_report.json"),("unseen_baseline","unseen_baseline.json"),("unseen","unseen_report.json")):
         path=ROOT/"evals"/filename
         reports[name]=json.loads(path.read_text()) if path.is_file() else None
     return {"scope":"Recorded local evaluation artifacts; not a fresh live-model run","reports":reports}
