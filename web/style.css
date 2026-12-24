@@ -151,3 +151,25 @@ dialog{width:min(94vw,520px);border:1px solid var(--line);border-radius:18px;pad
 .order-preview.stale .preview-status{font-size:12px}
 .quick span{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:var(--peach);color:var(--orange-dark);font-size:19px;font-weight:650}
 .quick{background:linear-gradient(155deg,#fff 70%,#fcfaf7);box-shadow:0 2px 7px #3c201304}
+
+/* Warm neutral surfaces and compact, centered checkout. */
+:root{--paper:#f5f2ed;--white:#fdfbf8;--line:#e8e1d8;--ink:#2d2924;--muted:#71695f;--peach:#faecdf;--orange:#dc651f;--orange-dark:#b84b14}
+.topbar,.chat-top{background:#faf8f4}
+.app-shell,.chat-area{background:#f6f3ee}
+.sidebar{background:#efebe4}.cart-panel{background:#faf8f4}
+.authcard,.profile-card,.mcp-card,.dish,.composer,dialog{background:#fdfbf8}
+.quick{background:#fdfbf8}
+.userbubble{background:#eae4db}
+.trace{background:#f0ece6;border-color:#e4dcd1}
+.composer{border-color:#ded5c9;box-shadow:0 4px 20px #3226190a}
+.confirm-actions{max-width:calc(100% - 24px);width:max-content;align-self:center;border:1px solid #e9d4bf;background:#fff8ee;border-radius:28px;padding:6px 7px 6px 14px;margin:6px auto 4px;gap:7px;box-shadow:0 4px 14px #71491a0a;font-size:12px;animation:enter .22s ease both}
+.confirm-actions span{flex:0 1 auto;white-space:nowrap;color:#715840;font-weight:650}
+.confirm-actions .primary,.confirm-actions .outline{border-radius:22px;padding:8px 12px;font-size:12px;white-space:nowrap}
+.confirm-actions .outline{background:transparent;border-color:transparent;color:#71695f}
+.dish{transition:border-color .18s,box-shadow .18s;position:relative}
+.dish.chosen{border-color:#d98e57;background:#fff8ee;box-shadow:0 0 0 1px #e9bda280}
+.dish-choice{margin-top:auto;align-self:stretch;border:1px solid #e7c7ad;background:#fcf2e7;color:var(--orange-dark);font-weight:700;border-radius:9px;padding:8px 7px;font-size:11px}
+.dish-choice:hover:not(:disabled){background:#f6deca;transform:translateY(-1px)}
+.dish.chosen .dish-choice{background:#f8e6d4;border-color:#e9ccb1;opacity:1;cursor:default}
+@media(max-width:700px){.confirm-actions{flex-wrap:nowrap;gap:4px;padding:5px 6px 5px 10px;margin:4px auto}.confirm-actions span{width:auto;flex:0 1 auto;font-size:11px}.confirm-actions .primary,.confirm-actions .outline{padding:8px 9px;font-size:11px}}
+@media(max-width:350px){.confirm-actions{flex-wrap:wrap;justify-content:center}.confirm-actions span{white-space:normal}}

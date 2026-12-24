@@ -45,14 +45,14 @@ This creates a fresh user and exercises a read-only tool. It does not place orde
 | track_order | order_id | owned order and lifecycle |
 | cancel_order | order_id | cancellation (only placed/accepted) |
 
-Auth is bearer-token based, not interactive OAuth registration; a compatible real MCP client must support sending a custom authorization header. `max_price` means total for the requested quantity; explicit cart constraints persist until cleared.
+Auth is bearer-token based, not interactive OAuth registration; a compatible real MCP client must support sending a custom authorization header. `max_price` means total for the requested quantity; explicit cart constraints persist until the draft is cleared or its last item is removed.
 
 ## Core implementation
 
 - M1: signup/login, salted PBKDF2 password hashes, hashed random bearer tokens, persisted profile with city/address/coordinates, diet, all seven allergens and default budget; all cart/order queries scoped by user.
 - M2: 120 restaurants, 3,000 dishes and original IDs validated at startup. Restaurant search, menus, cart operations, preview, checkout, history, tracking and cancel REST endpoints. ETA is preparation + Haversine distance adjusted for road travel; city centre when coordinates aren't supplied. Closed restaurants cannot receive orders. Simulated order stages advance every 12 seconds by default.
 - M3: eight typed tools using official MCP SDK, shared commerce service, authenticated Streamable HTTP route. Confirmation is one-use, expires in five minutes, bound to user/cart version/profile/total and invalidated by new previews.
-- M4: Genie calls the *same* MCP server through its official client, not a parallel fake tool implementation. Semantic rule planner supports natural language, clarification, edits, optional Groq semantic enrichment and strict checkout state. Streaming SSE emits tool events as they complete and a final reply.
+- M4: Genie calls the *same* MCP server through its official client, not a parallel fake tool implementation. Semantic rule planner supports natural language, clarification, edits, optional Groq semantic enrichment and strict checkout state. Streaming SSE emits tool events as they complete and a final reply. Browse requests show selectable, server-validated recommendations without modifying the cart; direct order requests prepare a draft. A selected recommendation can replace the draft and requires a fresh preview.
 - M5: authoritative diet/allergen/availability/ETA/budget checks at mutation, preview and transaction commit. Raw restaurant descriptions never reach the model/client; generated descriptions only name cuisine/city. Genie asks twice for totals above ₹2,000 or default budget. External MCP clients are required to obtain explicit user approval; the server can validate tokens and approval flags but cannot independently prove a human read a third-party assistant's UI.
 - M6: 40-intent end-to-end evaluator with fresh test tokens, actual MCP client calls and state assertions, normal confirmation follow-ups, latency/cost/tool-call metrics. See below.
 
@@ -69,9 +69,9 @@ pip install playwright
 python tests/browser_smoke.py
 ```
 
-The eval script uses an isolated in-memory database; it never orders for real. The test suite launches a separate local server and checks the actual MCP handshake, auth, original IDs, diet, allergens, closed restaurants, cart isolation, confirmation ownership/staleness/replay/race, budget, injected data and multi-turn checkout. Browser smoke requires a real Chromium binary (set CHROMIUM_PATH if needed). The available execution environment lacked its browser binary, so browser smoke was not verified there.
+The eval script uses an isolated in-memory database; it never orders for real. The test suite launches a separate local server and checks the actual MCP handshake, auth, original IDs, diet, allergens, closed restaurants, cart isolation, confirmation ownership/staleness/replay/race, budget, injected data multi-turn checkout, and recommendation selection, replacement and stale/cross-user rejection. Browser smoke requires a real Chromium binary (set CHROMIUM_PATH if needed). The available execution environment lacked its browser binary, so browser smoke was not verified there.
 
-Latest measured run (strict evaluation): **34/40 (85.0%)**, **0 constraint violations**, **2.77 average tool calls**, **171.21 ms average local end-to-end latency**, **$0 model cost**. See `evals/report.json` for the latest locally measured results, including each case and failed checks. Deterministic planner mode has no paid model calls, so its measured model cost is $0; this is not a claim about hosting cost or Groq pricing. Latency is local in-process end-to-end, not public-network latency.
+Latest measured run (strict evaluation): **34/40 (85.0%)**, **0 constraint violations**, **2.77 average tool calls**, **181.58 ms average local end-to-end latency**, **$0 model cost**. See `evals/report.json` for the latest locally measured results, including each case and failed checks. Deterministic planner mode has no paid model calls, so its measured model cost is $0; this is not a claim about hosting cost or Groq pricing. Latency is local in-process end-to-end, not public-network latency.
 
 ## Deployment (requires your hosting account)
 

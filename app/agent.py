@@ -3,7 +3,7 @@
 Groq can interpret free-form requests, but never receives confirmation IDs or
 controls transactions. No LLM credentials are required for the rule planner.
 """
-import asyncio, json, os, re, time
+import asyncio, json, os, re, time, secrets
 from collections import defaultdict
 import httpx
 from mcp import ClientSession
@@ -19,6 +19,9 @@ def fallback_plan(message,state):
     s=message.lower().strip()
     text=normalized(s)
     plan={"action":"search","query":"","quantity":1,"cuisine":None,"max_total":None,"max_eta_minutes":None,"min_spice":None,"max_spice":None,"diet":None,"exclude_allergens":[],"restaurant_id":None}
+    selection=re.fullmatch(r"choose dish (d\d{4}) ([a-f0-9]{16})",s)
+    if selection:plan.update(action="select_dish",dish_id=selection[1].upper(),selection_id=selection[2]);return plan
+    if s.startswith("choose dish "):plan.update(action="select_dish",dish_id="",selection_id="");return plan
     if re.fullmatch(r"(yes|y|yes please|confirm|confirm order|place it|haan|ha|sure|go ahead|proceed|confirm again|yes confirm|yes place order)[.! ]*",s):plan["action"]="confirm";return plan
     if re.fullmatch(r"(no|no thanks|not now|don't order|cancel checkout|nahi)[.! ]*",s):plan["action"]="decline";return plan
     if text in {"add it","add one","add to cart","add to existing cart","add to my cart","add to existing","start a new cart","start new cart","new cart","replace cart"}:plan["action"]="resolve_cart";return plan
@@ -68,6 +71,7 @@ def fallback_plan(message,state):
             if normalized(r["name"]) in text:plan["restaurant_id"]=r["id"];break
     if not plan["restaurant_id"] and re.search(r"\b(?:order|get|food)\s+from\s+([a-z].*?\s+\d+)\b",s):
         plan["unmatched_restaurant"]=re.search(r"\b(?:order|get|food)\s+from\s+([a-z].*?\s+\d+)\b",s)[1]
+    plan["browse"]=plan["action"]=="search" and bool(re.match(r"^(?:show me|find me|recommend|suggest|browse|what are my options)\b",s))
     return plan
 async def interpret(message,state,profile):
     plan=fallback_plan(message,state)
@@ -101,7 +105,7 @@ class ToolClient:
 async def execute(client,uid,msg):
     state=store.state(uid);p=store.profile(uid)
     plan,meta=await interpret(msg,state,p)
-    action=plan["action"];cards=[];preview=None;outcome="response";order=None
+    action=plan["action"];cards=[];preview=None;outcome="response";order=None;selection=None
     async def prepare():
         nonlocal preview,outcome
         preview=await client.call("preview_order")
@@ -113,7 +117,35 @@ async def execute(client,uid,msg):
             "Shall I place this order? Nothing has been ordered yet.")
     if action not in {"confirm","track"}:state.pop("pending",None)
     if action!="resolve_cart":state.pop("cart_choice",None)
-    if action=="resolve_cart":
+    if action=="search":state.pop("recommendations",None)
+    if action=="select_dish":
+        rec=state.get("recommendations")
+        if not rec or plan["selection_id"]!=rec["id"] or plan["dish_id"] not in rec["dish_ids"]:
+            reply="That recommendation is no longer available. Ask me for fresh options.";outcome="refusal"
+        else:
+            cart=await client.call("view_cart")
+            if not cart.get("ok") or cart["version"]!=rec["version"]:
+                state.pop("recommendations",None)
+                reply="Your cart or profile has changed. Ask me for fresh options before selecting a dish.";outcome="refusal"
+            elif plan["dish_id"]==rec.get("draft_id"):
+                reply=await prepare();selection=rec
+            else:
+                args=dict(rec["constraints"],dish_id=plan["dish_id"],quantity=rec["quantity"])
+                if rec.get("draft_id"):
+                    args.update(operation="replace",replace_dish_id=rec["draft_id"])
+                out=await client.call("add_to_cart",**args)
+                if out.get("ok"):
+                    # Only replace the draft created from an initially empty cart.
+                    # Adding to an existing cart must not later overwrite its prior items.
+                    if rec.get("draft_id") or not cart.get("items"):
+                        rec.update(draft_id=plan["dish_id"],version=out["version"])
+                        selection=rec
+                    else:
+                        state.pop("recommendations",None)
+                    reply=f'Selected {DISHES[plan["dish_id"]]["name"]}. '+await prepare()
+                else:
+                    reply=out.get("message","Could not select this dish");outcome="refusal";selection=rec
+    elif action=="resolve_cart":
         choice=state.pop("cart_choice",None)
         if not choice:reply="Which dish should I add or replace?";outcome="clarification"
         else:
@@ -204,16 +236,24 @@ async def execute(client,uid,msg):
                     chosen=next((x for x in cards if x["price"]*plan["quantity"]<=p["budget"]),chosen)
                 await client.call("get_menu",restaurant_id=chosen["restaurant_id"])
                 cart=await client.call("view_cart")
-                if cart.get("items"):
+                rec={"id":secrets.token_hex(8),"dish_ids":[d["id"] for d in cards],"draft_id":None,
+                     "version":cart["version"],"quantity":plan["quantity"],
+                     "constraints":{k:plan[k] for k in ("max_total","exclude_allergens","diet","max_eta_minutes")}}
+                rec["constraints"]["allow_over_budget"]=True
+                state["recommendations"]=rec;selection=rec
+                if plan.get("browse"):
+                    reply="Here are matching dishes. Choose one to add to your cart, or tell me what else you would like.";outcome="recommendations"
+                elif cart.get("items"):
                     state["cart_choice"]={"dish_id":chosen["id"],"quantity":plan["quantity"],"max_total":plan["max_total"],"exclude_allergens":plan["exclude_allergens"],"diet":plan["diet"],"max_eta_minutes":plan["max_eta_minutes"],"allow_over_budget":True}
                     reply="I found matching dishes. Should I add one to your existing cart or start a new cart?";outcome="clarification"
                 else:
                     out=await client.call("add_to_cart",dish_id=chosen["id"],quantity=plan["quantity"],max_total=plan["max_total"],exclude_allergens=plan["exclude_allergens"],diet=plan["diet"],max_eta_minutes=plan["max_eta_minutes"],allow_over_budget=True)
                     if out.get("ok"):
+                        rec.update(draft_id=chosen["id"],version=out["version"])
                         reply=f'I selected {chosen["name"]} from {chosen["restaurant_name"]}. '+await prepare()
                     else:reply=out.get("message","No matching item could be added");outcome="refusal"
     store.set_state(uid,state)
-    return {"type":"result","reply":reply,"outcome":outcome,"cards":cards,"preview":{k:v for k,v in preview.items() if k!="confirmation_id"} if preview and preview.get("ok") else None,"order":order,"cart":store.cart(uid),"meta":meta,"trace":client.trace}
+    return {"type":"result","reply":reply,"outcome":outcome,"cards":cards,"selection":{k:selection[k] for k in ("id","version","draft_id")} if selection else None,"preview":{k:v for k,v in preview.items() if k!="confirmation_id"} if preview and preview.get("ok") else None,"order":order,"cart":store.cart(uid),"meta":meta,"trace":client.trace}
 async def run_agent(app,uid,token,message):
     async with LOCKS[uid]:
         start=time.perf_counter()

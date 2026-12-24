@@ -219,6 +219,8 @@ class Store:
                     old_diet=policy.get("diet")
                     order={"jain":0,"veg":1,"eggetarian":2,"nonveg":3}
                     policy["diet"]=min([d for d in (diet,old_diet) if d],key=order.get)
+            # The last removal ends this draft; saved profile restrictions remain.
+            if not items:policy={}
             failure=self.validate_items(items,p,policy)
             if failure:return failure
             out=self.cart_output(items,row["version"]+1,policy,p)
