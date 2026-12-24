@@ -173,3 +173,7 @@ dialog{width:min(94vw,520px);border:1px solid var(--line);border-radius:18px;pad
 .dish.chosen .dish-choice{background:#f8e6d4;border-color:#e9ccb1;opacity:1;cursor:default}
 @media(max-width:700px){.confirm-actions{flex-wrap:nowrap;gap:4px;padding:5px 6px 5px 10px;margin:4px auto}.confirm-actions span{width:auto;flex:0 1 auto;font-size:11px}.confirm-actions .primary,.confirm-actions .outline{padding:8px 9px;font-size:11px}}
 @media(max-width:350px){.confirm-actions{flex-wrap:wrap;justify-content:center}.confirm-actions span{white-space:normal}}
+
+.lab-link,.lab-side{text-decoration:none;white-space:nowrap}
+@media(max-width:580px){.topbar .lab-link{font-size:10px;padding:7px 8px}.topbar .connection{display:none}}
+@media(max-width:700px){body:has(#workspace:not(.hidden)) .topbar .lab-link{display:none}}

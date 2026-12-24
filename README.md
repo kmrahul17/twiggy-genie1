@@ -58,19 +58,24 @@ Auth is bearer-token based, not interactive OAuth registration; a compatible rea
 
 Bonus: order-history memory and reordering with new validation; live SSE order status both in chat and cart; optional browser speech-to-text (browser-dependent, no speech synthesis). No unsupported feature claims.
 
+## Interactive Safety Lab
+
+Open `/lab` from the public landing page or the workspace. Judges can run ten fixed, adversarial scenarios individually or together, inspect every assertion and observed backend response, and review the recorded strict and recovery reports case by case. The live tests instantiate the same production `Store` class with a **fresh in-memory SQLite database per scenario**. They never access the signed-in user's cart or orders, never expose tokens or confirmation IDs, and never call an LLM. Tests exercise the shared commerce layer directly, not the MCP transport; official-client TCP integration tests below independently cover that boundary. The expiry scenario deliberately expires an isolated fixture to avoid a five-minute wait. No arbitrary code or custom attack payloads are accepted by the endpoint. This is an engineering demonstration, not a real-food safety certification.
+
 ## Evals and tests
 
 ```sh
 python evals/run_evals.py
 python evals/run_recovery.py
-python -m unittest tests.test_security -v
+python -m unittest tests.test_security tests.test_safety_lab -v
 node --check web/app.js
+node --check web/lab.js
 # Optional real browser smoke test (install playwright and compatible Chromium):
 pip install playwright
 python tests/browser_smoke.py
 ```
 
-The eval script uses an isolated in-memory database; it never orders for real. The test suite launches a separate local server and checks the actual MCP handshake, auth, original IDs, diet, allergens, closed restaurants, cart isolation, confirmation ownership/staleness/replay/race, budget, injected data, multi-turn checkout, and recommendation selection, replacement and stale/cross-user rejection. Twelve test groups include all eight real dataset injection descriptions, combined allergy expressions, search sorting and unavailable-item recovery. Browser smoke requires a real Chromium binary (set CHROMIUM_PATH if needed). The available execution environment lacked its browser binary, so browser smoke was not verified there.
+The eval script uses an isolated in-memory database; it never orders for real. The test suite launches a separate local server and checks the actual MCP handshake, auth, original IDs, diet, allergens, closed restaurants, cart isolation, confirmation ownership/staleness/replay/race, budget, injected data, multi-turn checkout, and recommendation selection, replacement and stale/cross-user rejection. The twelve MCP/security integration groups and two additional Safety Lab API groups passed locally. The MCP/security groups include all eight real dataset injection descriptions, combined allergy expressions, search sorting and unavailable-item recovery. Browser smoke requires a real Chromium binary (set CHROMIUM_PATH if needed). The available execution environment lacked its browser binary, so browser smoke was not verified there.
 
 Latest measured run (strict evaluation): **34/40 (85.0%)**, **0 constraint violations**, **3.77 average tool calls**, **260.68 ms average local end-to-end latency**, **$0 model cost**. See `evals/report.json` for the latest locally measured results, including each case and failed checks. Deterministic planner mode has no paid model calls, so its measured model cost is $0; this is not a claim about hosting cost or Groq pricing. Latency is local in-process end-to-end, not public-network latency.
 

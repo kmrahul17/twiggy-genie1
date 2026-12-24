@@ -9,7 +9,7 @@
 <body>
 <header class="topbar">
   <a class="brand" href="/" aria-label="Twiggy Genie"><span class="brandmark">✳</span><span>twiggy<span class="brand-dot">.</span> <small>genie</small></span></a>
-  <div class="top-actions"><button id="mobileMenu" class="mobile-control outline hidden" aria-label="Open workspace menu" aria-expanded="false">☰</button><button id="mobileCart" class="mobile-control outline hidden" aria-label="Open cart" aria-expanded="false">Cart <span id="mobileCount" class="hidden">0</span></button><span class="connection"><i></i> <span id="health">Connecting</span></span><button id="profileBtn" class="outline">Profile</button><button id="logout" class="ghost hidden">Sign out</button></div>
+  <div class="top-actions"><button id="mobileMenu" class="mobile-control outline hidden" aria-label="Open workspace menu" aria-expanded="false">☰</button><button id="mobileCart" class="mobile-control outline hidden" aria-label="Open cart" aria-expanded="false">Cart <span id="mobileCount" class="hidden">0</span></button><a class="outline lab-link" href="/lab" target="_blank" rel="noopener">Safety Lab ↗</a><span class="connection"><i></i> <span id="health">Connecting</span></span><button id="profileBtn" class="outline">Profile</button><button id="logout" class="ghost hidden">Sign out</button></div>
 </header>
 <main id="authScreen" class="auth-layout">
   <section class="intro">
@@ -44,7 +44,7 @@
 <main id="workspace" class="app-shell hidden">
   <aside class="sidebar" id="sidebar" aria-label="Workspace navigation">
     <div class="side-content"><div class="eyebrow">WORKSPACE</div><button id="newChat" class="sidebutton active">✳ <span>Genie chat</span></button><button id="ordersBtn" class="sidebutton">▤ <span>Order history</span></button>
-      <div class="eyebrow side-gap">YOUR PREFERENCES</div><div id="profileSummary" class="profile-card"></div>
+      <a href="/lab" class="sidebutton lab-side" target="_blank" rel="noopener">◇ <span>Safety Lab</span></a><div class="eyebrow side-gap">YOUR PREFERENCES</div><div id="profileSummary" class="profile-card"></div>
       <div class="eyebrow side-gap">CONNECTED TO MCP</div><div class="mcp-card"><span class="status-dot"></span><span><strong>8 live tools</strong><small>Secure, per-user access</small></span></div>
       <button id="mcpBtn" class="sidebutton">⌘ <span>Connect an AI client</span></button>
     </div><div class="side-foot"><small>Twiggy Genie · India AI Open</small><span>Safety-first by design</span></div>

@@ -103,6 +103,18 @@ async def chat(body:Chat,a=Depends(auth)):
         async for event in run_agent(app,a[0],a[1],body.message):
             yield f"data: {json.dumps(event,ensure_ascii=False)}\n\n"
     return StreamingResponse(events(),media_type="text/event-stream",headers={"Cache-Control":"no-cache","X-Accel-Buffering":"no"})
+@app.get("/lab")
+def safety_lab_page():return FileResponse(ROOT/"web/lab.html")
+@app.get("/api/lab")
+def safety_lab_catalog():
+    from .safety_lab import scenario_list, saved_reports
+    return {"scenarios":scenario_list(),**saved_reports()}
+class LabRun(BaseModel):
+    scenario:Literal["all","allergen","diet","closed","budget","confirmation","stale","isolation","high_value","injection","replay"]="all"
+@app.post("/api/lab/run")
+def safety_lab_run(body:LabRun):
+    from .safety_lab import run_lab
+    return run_lab(body.scenario)
 @app.get("/")
 def home():return FileResponse(ROOT/"web/index.html")
 app.mount("/assets",StaticFiles(directory=ROOT/"web"),name="assets")

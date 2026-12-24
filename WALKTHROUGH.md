@@ -36,3 +36,8 @@ Use your own account and the deployed URL after passing the release checklist. D
 
 ## Remaining release gates
 Review code, run browser smoke on a real browser, configure public hosting with persistent storage, run the remote probe, and verify judge access. Do not submit until you have checked both URLs.
+
+
+## Safety Lab demo
+
+Open /lab and run all cases. Expand the stale-preview or high-value scenario and explain how cart version and approval flags are checked in the same Store used by MCP. The lab calls the actual commerce layer on fresh in-memory SQLite databases, not the production user's cart or a mock server. The separate TCP integration suite covers MCP transport. The 40-intent report underneath is the recorded deterministic-planner benchmark; the six user-approved recovery flows are not added to the strict success count. Do not claim live-model or real-world allergen safety from these numbers.
