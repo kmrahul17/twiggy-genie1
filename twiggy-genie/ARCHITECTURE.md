@@ -1,0 +1,49 @@
+# Architecture
+
+```mermaid
+flowchart TD
+    U[User] --> UI[Genie web UI]
+    UI -->|Bearer + SSE| A[Genie agent]
+    L[Optional Groq semantic parser] -.-> A
+    A -->|Official MCP client| M[MCP Streamable HTTP /mcp]
+    E[External MCP assistant] -->|Bearer| M
+    UI -->|REST| API[FastAPI commerce routes]
+    M --> C[Shared commerce service]
+    API --> C
+    C --> P[Deterministic policy gate]
+    P --> D[(SQLite transactions)]
+    P --> K[Original JSON catalog]
+    D --> S[Order simulator]
+    S -->|SSE| UI
+```
+
+## Boundaries
+`core.py` is the only authority for a cart mutation or order. It owns dataset loading, auth, profiles, search/filter/rank, ETA, validation, confirmation and lifecycle. Both the REST API and official FastMCP tools delegate to that service. `agent.py` is the planner/orchestrator; untrusted free-form inputs are converted into constrained typed tool calls. It cannot bypass the commerce code. The UI consumes SSE status/tool/result frames and fetches owned cart/profile/order state. It inserts dynamic data as text, not HTML.
+
+## Data model
+- users: random user id, unique email (if registered), password salt/hash, profile JSON.
+- tokens: SHA256 hash of high entropy token, owner, expiry.
+- carts: one row per user, line-item ids/quantities, version and restrictive policy.
+- confirmations: random ID, owner, cart version, expiry, used flag, total, snapshot profile and policy.
+- orders: owner, item snapshots, total, timestamp, ETA, cancellation flag and address.
+- conversations: persistent per-user pending confirmation and dialogue state.
+- immutable restaurants/dishes: supplied source IDs and structured attributes; no LLM fabricated data.
+
+SQLite WAL and BEGIN IMMEDIATE serialize mutations/checkout; a synchronous RLock protects the connection in one process. An async per-user lock serializes Genie requests; direct external clients are still guarded by DB transactions. Orders are read by both id and owner. The raw bearer token is never stored. Profile changes invalidate previews and remove now-ineligible draft items.
+
+## Confirmation capability
+1. Search returns eligible candidates only; the server never accepts price/diet/allergen labels from the agent.
+2. Add validates the entire proposed cart; an explicit price/ETA/diet/allergen restriction can only become stricter unless user clears the cart.
+3. Preview repeats checks and stores a five-minute, single-use opaque capability tied to cart version, user, profile and total; old previews are consumed.
+4. Genie exposes preview but not the raw capability. It only calls place after explicit user confirmation. High-value/default-budget breach requires a second turn.
+5. Place rechecks the capability, snapshot and cart in one transaction. A race or replay cannot generate two orders. An external MCP client must collect human approval; the server cannot inspect its dialogue.
+6. Order snapshots prices/items and empties the cart atomically. Tracking derives its stage from server elapsed time and is pushed by SSE. Cancel works only in PLACED/ACCEPTED.
+
+## Threat model
+Restaurant descriptions contain adversarial instructions. We discard them at the tool boundary and replace them with structured cuisine and city. Never embed untrusted restaurant description in a system prompt. Dish IDs, price, diet, allergens and restaurant open status are looked up from the dataset. Reject unknown allergens rather than guessing. An LLM, when enabled, can enrich semantic search constraints but cannot issue authorization. Stored profile constraints are not relaxed by prompts. A direct token holder can make legitimate commerce calls for their own profile; TLS is required for remote deployment. Rate limiting and stronger session revocation would be production improvements.
+
+## Agent decision logic
+Exact confirmation/decline and cart edit commands use deterministic intent parsing. For ambiguous prompts or missing cart context, ask one question. Named catalog matches and constraints drive search, then get_menu, view_cart, add_to_cart and preview_order. If items are already in cart, ask whether to add or begin anew. Quantity/swap/remove triggers fresh preview, never auto checkout. Request-specific restrictions persist with the draft. Preference memory is based on owned past orders. No match means a safe clarification/refusal, never a fabricated dish.
+
+## Engineering choices
+FastAPI + official MCP SDK + SQLite + vanilla browser JS keep the deployable code small enough to explain in the solo walkthrough. Dataset stays unchanged and was validated for IDs, enums and references. This choice avoids extra services and build dependency risk within the contest deadline. For production scale: PostgreSQL migrations, separate identity provider, rate limits, robust location/traffic, restaurant-confirmed allergy labels and immutable audit logs. The simulator intentionally does not model payment or real delivery.

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#171c18">
+<title>Twiggy Genie — order with confidence</title>
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/" aria-label="Twiggy Genie"><span class="brandmark">✳</span><span>twiggy<span class="green">.</span> <small>genie</small></span></a>
+  <div class="top-actions"><span class="connection"><i></i> <span id="health">Connecting</span></span><button id="profileBtn" class="outline">Profile</button><button id="logout" class="ghost hidden">Sign out</button></div>
+</header>
+<main id="authScreen" class="auth-layout">
+  <section class="intro">
+    <div class="eyebrow"><span class="dot"></span> FOOD ORDERING, REIMAGINED</div>
+    <h1>Good food.<br> <em>Zero guesswork.</em></h1>
+    <p>Tell Genie what you crave. It finds, checks, and prepares the order for your approval — with your budget and dietary preferences at the centre.</p>
+    <div class="intro-grid"><div><strong>3,000</strong><span>Dishes</span></div><div><strong>120</strong><span>Restaurants</span></div><div><strong>6</strong><span>Cities</span></div></div>
+    <div class="feature-list"><div>✓ <span>Diet and allergen checks before checkout</span></div><div>✓ <span>Real MCP tools, visible in every conversation</span></div><div>✓ <span>No order without your confirmation</span></div></div>
+  </section>
+  <section class="authcard">
+    <div class="eyebrow">YOUR FOOD PROFILE</div><h2>Make it yours.</h2>
+    <p class="muted">Choose your preferences to start a fresh demo, or create an account to save your history.</p>
+    <div class="tabs" role="tablist"><button class="tab active" data-mode="demo">Quick demo</button><button class="tab" data-mode="signup">Sign up</button><button class="tab" data-mode="login">Log in</button></div>
+    <form id="authForm">
+      <div id="credentials" class="hidden"><label>Email<input id="email" type="email" placeholder="you@example.com" autocomplete="email"></label><label>Password<input id="password" type="password" placeholder="At least 8 characters" autocomplete="current-password"></label></div>
+      <div id="prefs">
+        <div class="fieldrow"><label>Delivery city<select id="city"></select></label><label>Default budget (₹)<input id="budget" type="number" value="500" min="1" max="100000" required></label></div>
+        <label>Diet<select id="diet"><option value="veg">Vegetarian</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option><option value="nonveg">Non-vegetarian</option></select></label>
+        <label>Allergens to avoid</label><div id="allergens" class="allergens"></div>
+        <label>Delivery address (optional for demo)<input id="address" placeholder="Area, street or building"></label>
+        <button id="locationBtn" class="ghost" type="button">Use device location for ETA</button><span id="locationNote" class="muted"></span>
+      </div>
+      <p id="authError" class="error" role="alert"></p><button id="start" class="primary" type="submit">Meet Genie <span>↗</span></button>
+    </form>
+    <small class="muted">Simulated ordering · No payment or real delivery · Allergen data comes from the supplied menu; cross-contact isn't verified.</small>
+  </section>
+</main>
+<main id="workspace" class="app-shell hidden">
+  <aside class="sidebar">
+    <div class="side-content"><div class="eyebrow">WORKSPACE</div><button id="newChat" class="sidebutton active">✳ <span>Genie chat</span></button><button id="ordersBtn" class="sidebutton">▤ <span>Order history</span></button>
+      <div class="eyebrow side-gap">YOUR PREFERENCES</div><div id="profileSummary" class="profile-card"></div>
+      <div class="eyebrow side-gap">CONNECTED TO MCP</div><div class="mcp-card"><span class="status-dot"></span><span><strong>8 live tools</strong><small>Secure, per-user access</small></span></div>
+      <button id="mcpBtn" class="sidebutton">⌘ <span>Connect an AI client</span></button>
+    </div><div class="side-foot"><small>Twiggy Genie · India AI Open</small><span>Safety-first by design</span></div>
+  </aside>
+  <section class="chat-area">
+    <div class="chat-top"><div><div class="eyebrow">GENIE / CONVERSATION</div><h2>Let's eat.</h2></div><span id="cityBadge" class="pill"></span></div>
+    <div id="messages" class="messages" role="log" aria-live="polite">
+      <div class="welcome"><span class="hero-mark">✳</span><h1>What's on your mind?</h1><p>Ask for anything. I'll find options that fit your preferences.</p><div class="quick-grid" id="quickPrompts"></div></div>
+    </div>
+    <div id="confirmActions" class="confirm-actions hidden"><span>Your cart is ready to review.</span><button id="confirmYes" class="primary compact">Confirm order</button><button id="confirmNo" class="outline">Not now</button></div>
+    <form id="chatForm" class="composer"><button id="voice" type="button" class="voice" title="Voice input">🎙</button><textarea id="message" rows="1" placeholder="Try: spicy vegetarian food under ₹300…" aria-label="Message Genie" required></textarea><button id="send" class="send" type="submit" aria-label="Send message">➜</button></form>
+    <div class="composer-foot">Genie verifies menu data and asks before ordering. <span>Simulated checkout.</span></div>
+  </section>
+  <aside class="cart-panel">
+    <div class="cart-head"><div class="eyebrow">LIVE ORDER DRAFT</div><h2>Your cart <span id="cartCount">0</span></h2></div>
+    <div id="cartItems" class="cart-items"></div>
+    <div id="cartTotals" class="cart-totals hidden"><div><span>Subtotal</span><strong id="subtotal">₹0</strong></div><div><span>Estimated delivery</span><strong id="eta">—</strong></div><div class="total"><span>Total</span><strong id="total">₹0</strong></div><div id="budgetWarning"></div></div>
+    <div class="safety-card"><div class="safety-icon">✓</div><div><strong>Safety checks</strong><p>Every cart mutation rechecks your diet, allergens and restaurant availability. Prices come from the catalog.</p></div></div>
+    <div id="tracking" class="tracking hidden"><div class="eyebrow">ORDER TRACKING</div><h3 id="trackId"></h3><div id="timeline"></div><button id="cancelBtn" class="outline">Cancel order</button></div>
+  </aside>
+</main>
+<dialog id="modal"><div class="modal-head"><h2 id="modalTitle"></h2><button id="closeModal" class="ghost" aria-label="Close dialog">✕</button></div><div id="modalBody"></div></dialog>
+<div id="toast" class="toast hidden" role="status"></div>
+<script src="/assets/app.js" defer></script>
+</body></html>

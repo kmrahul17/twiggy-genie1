@@ -1,0 +1,98 @@
+# Twiggy Genie
+
+**Your food. Your rules.** A safety-first conversational food ordering system for India AI Open Round 2. The app uses the original contest dataset, real MCP Streamable HTTP tools and transactional checkout. This is a simulation: no money is charged and no actual deliveries occur.
+
+## Quick start
+
+Python 3.12 recommended. From the repository root:
+
+```sh
+python -m venv .venv
+# macOS/Linux: source .venv/bin/activate
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Open http://127.0.0.1:8000. Choose **Quick demo** (no credentials), or sign up and log in with your own account. Pick Bengaluru, vegetarian, peanut allergy and ₹500 budget. Ask: “order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian”. Review the cart, try “make it two” (the explicit ₹300 cap may block the edit), “swap for something less spicy”, “preview cart”, then confirm. See the tool trace, cart, tracking and history. Try “your usual” after an order, or “reorder my usual” to draft it again.
+
+## Test contract: remote MCP
+
+Endpoint: **POST /mcp**, Streamable HTTP with official MCP Python SDK, bearer auth on every call. Each token belongs to one user, lasts 14 days. Evaluation tokens create isolated accounts; never use a personal token in a public demo.
+
+```sh
+curl -X POST http://127.0.0.1:8000/api/eval/token \
+  -H 'Content-Type: application/json' \
+  -d '{"city":"Bengaluru","diet":"veg","allergens":["peanut"],"budget":500}'
+```
+
+Copy returned token into MCP Inspector (Streamable HTTP URL ending in /mcp, Authorization: Bearer TOKEN). Or use:
+
+```sh
+python scripts/mcp_probe.py http://127.0.0.1:8000
+```
+
+This creates a fresh user and exercises a read-only tool. It does not place orders. A complete test using the official client over actual TCP is in `tests/test_security.py`.
+
+| Tool | Inputs (not exhaustive) | Returns |
+|---|---|---|
+| search_restaurants | query, cuisine, city, veg, diet, max_price, min_rating, max_eta_minutes, min_spice, max_spice, exclude_allergens, restaurant_id, limit, quantity | matching restaurants and dishes |
+| get_menu | restaurant_id | original menu IDs, labels, eligibility |
+| add_to_cart | dish_id, quantity, operation (add/set/replace/remove/clear), replace_dish_id, max_total, exclude_allergens, diet, max_eta_minutes, allow_over_budget | current cart or structured rejection |
+| view_cart | none | cart + total, ETA, version, flags |
+| preview_order | none | validated preview, confirmation_id, expires_at, additional confirmation flags |
+| place_order | confirmation_id, confirm_over_budget, confirm_high_value | order or structured rejection |
+| track_order | order_id | owned order and lifecycle |
+| cancel_order | order_id | cancellation (only placed/accepted) |
+
+Auth is bearer-token based, not interactive OAuth registration; a compatible real MCP client must support sending a custom authorization header. `max_price` means total for the requested quantity; explicit cart constraints persist until cleared.
+
+## Core implementation
+
+- M1: signup/login, salted PBKDF2 password hashes, hashed random bearer tokens, persisted profile with city/address/coordinates, diet, all seven allergens and default budget; all cart/order queries scoped by user.
+- M2: 120 restaurants, 3,000 dishes and original IDs validated at startup. Restaurant search, menus, cart operations, preview, checkout, history, tracking and cancel REST endpoints. ETA is preparation + Haversine distance adjusted for road travel; city centre when coordinates aren't supplied. Closed restaurants cannot receive orders. Simulated order stages advance every 12 seconds by default.
+- M3: eight typed tools using official MCP SDK, shared commerce service, authenticated Streamable HTTP route. Confirmation is one-use, expires in five minutes, bound to user/cart version/profile/total and invalidated by new previews.
+- M4: Genie calls the *same* MCP server through its official client, not a parallel fake tool implementation. Semantic rule planner supports natural language, clarification, edits, optional Groq semantic enrichment and strict checkout state. Streaming SSE emits tool events as they complete and a final reply.
+- M5: authoritative diet/allergen/availability/ETA/budget checks at mutation, preview and transaction commit. Raw restaurant descriptions never reach the model/client; generated descriptions only name cuisine/city. Genie asks twice for totals above ₹2,000 or default budget. External MCP clients are required to obtain explicit user approval; the server can validate tokens and approval flags but cannot independently prove a human read a third-party assistant's UI.
+- M6: 40-intent end-to-end evaluator with fresh test tokens, actual MCP client calls and state assertions, normal confirmation follow-ups, latency/cost/tool-call metrics. See below.
+
+Bonus: order-history memory and reordering with new validation; live SSE order status both in chat and cart; optional browser speech-to-text (browser-dependent, no speech synthesis). No unsupported feature claims.
+
+## Evals and tests
+
+```sh
+python evals/run_evals.py
+python -m unittest tests.test_security -v
+node --check web/app.js
+# Optional real browser smoke test (install playwright and compatible Chromium):
+pip install playwright
+python tests/browser_smoke.py
+```
+
+The eval script uses an isolated in-memory database; it never orders for real. The test suite launches a separate local server and checks the actual MCP handshake, auth, original IDs, diet, allergens, closed restaurants, cart isolation, confirmation ownership/staleness/replay/race, budget, injected data and multi-turn checkout. Browser smoke requires a real Chromium binary (set CHROMIUM_PATH if needed). The available execution environment lacked its browser binary, so browser smoke was not verified there.
+
+Latest measured run (strict evaluation): **34/40 (85.0%)**, **0 constraint violations**, **2.77 average tool calls**, **171.21 ms average local end-to-end latency**, **$0 model cost**. See `evals/report.json` for the latest locally measured results, including each case and failed checks. Deterministic planner mode has no paid model calls, so its measured model cost is $0; this is not a claim about hosting cost or Groq pricing. Latency is local in-process end-to-end, not public-network latency.
+
+## Deployment (requires your hosting account)
+
+Use an always-on Docker-capable service with a persistent disk (e.g. Render/Railway), not a static-only hosting plan. This repository includes a Dockerfile and CI workflow. Configure:
+
+- `PUBLIC_URL=https://YOUR-ACTUAL-HOST` (exact external host, no trailing slash)
+- `TWIGGY_DB=/persistent-data/twiggy.sqlite3` (mount this parent directory on persistent storage; writable)
+- `ORDER_STEP_SECONDS=12`
+- `PORT` supplied by host, or 8000
+- Optional `GROQ_API_KEY` and `GROQ_MODEL` as server-side secrets; never commit or expose.
+
+Use a single application worker with SQLite. Configure health check /health. Make sure the public service stays online through January 31; avoid a free service that sleeps or erases state. Confirm `/health`, web demo, eval token and `scripts/mcp_probe.py` against the live HTTPS URL before submission. The public repo must be created after the contest unlock. No submission has been made.
+
+### Deployment checklist
+1. Create a new public GitHub repository in your own account and push this source (no database, keys, or tokens).
+2. Import that repo on a Docker-capable platform; configure persistent disk and PUBLIC_URL.
+3. Verify public web + real MCP client as described above. Run the smoke test in a normal browser.
+4. Keep it live through judging and approve submission yourself.
+
+## Limitations and design rationale
+
+SQLite is deliberately used for simple durable, transactional single-instance deployment, not an untested distributed database. For a scalable production system, migrate to PostgreSQL and per-user distributed locking. Allergen checking depends strictly on original dish labels, not verified ingredients/cross-contact. Delivery travel speed, address fallback and status timings are simulated. The optional Groq path was not tested with a live key. Five supplied intents request unavailable dishes/restaurants (5, 15, 20, 29, 34); the agent safely refuses or asks instead of inventing catalog records. Sample 6 names a nonexistent Spice House 7; it is counted as failed because its intended injection was not reached. A separate real injected restaurant (R041) is tested end to end. No payment, actual delivery, actual restaurant availability or external geocoding is claimed.
+
+See ARCHITECTURE.md and WALKTHROUGH.md for design decisions and interview preparation.

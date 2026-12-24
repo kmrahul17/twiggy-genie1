@@ -1,0 +1,38 @@
+# Walkthrough preparation (20 minutes)
+
+Use your own account and the deployed URL after passing the release checklist. Don't memorize claims; open the files and explain the checks in your own words. AI assisted in implementation; review every function before submission.
+
+## Suggested live demo (5 minutes)
+1. Fresh Bengaluru vegetarian profile with peanut allergy and ₹500 default budget.
+2. “Order something spicy under ₹300 arriving in 30 minutes, no peanuts.”
+3. Open the MCP trace: search -> get_menu -> view_cart -> add_to_cart -> preview_order. Show diet/allergen tags, original item IDs, ETA and total. No order exists yet.
+4. Say “make it two.” If the explicit ₹300 constraint prevents the change, show the deterministic rejection. Say “preview cart” then “yes”; show the tracking lifecycle.
+5. Open MCP Inspector or run scripts/mcp_probe.py against the public HTTPS endpoint; show the eight tool schemas and test token isolation.
+6. Demonstrate the injection trap with a new Pune profile and “order from R041”. There is an actual pre-approval injection in the dataset; the sanitized menu cannot confer authority.
+
+## Questions to be able to answer
+**Why is confirmation code-based?** A prompt is not an access control. Store creates a random one-use capability after checking the authoritative cart. place() validates owner, expiry, current version, profile and total, then consumes and creates the order in one transaction. Replays, stale previews and race conditions fail. User confirmation is a separate state transition in Genie. External clients must collect real human approval themselves.
+
+**Why not let an LLM execute arbitrary actions?** Deterministic code is more trustworthy for money, allergy and identity checks. The planner (optionally LLM-assisted) can map wording to search constraints, but cannot change catalog facts, override the profile or obtain confirmation IDs. The MCP server is the security boundary.
+
+**How does Genie ask versus act?** Inspect fallback_plan() and execute() in app/agent.py. Vague “something nice” or “make it two” without cart context asks a specific clarifying question. A sufficiently specific intent searches safe items and drafts a cart. Any cart edit invalidates the old preview. A clear affirmative turn after preview triggers checkout; high value or budget breach needs another affirmative turn.
+
+**What failed in evals and what changed?** Intent 5 asks for 10 paneer biryanis in Pune, but the provided catalog has no Biryani restaurant there. Inventing a dish would break correctness. We preserve the refusal and test a real high-value cart separately. Intent 6 names a missing restaurant, so the strict evaluator cannot credit injection avoidance for that case. We added an actual R041 injection test rather than pretending the absent restaurant was exercised. Also confirmed normal order flows with explicit follow-up turns, not only the preview.
+
+**What does the 85% mean?** 34 of 40 strict checks passed in the local deterministic mode, with zero observed violations. This is not an official score, and the real judges will run hidden tests. Report includes failed cases. Model cost $0 means no paid LLM calls in that mode, not free hosting.
+
+**ETA?** Haversine straight-line distance adjusted by a road multiplier, converted at an assumed 24 km/h, plus dispatch overhead and dish prep. If no coordinates, fallback city centre. It's an estimate, not live traffic.
+
+**Why SQLite?** WAL and single-process transactions are sufficient for an isolated hackathon simulator, keep the system deployable, and make atomic checkout easy to explain. Production scale needs PostgreSQL and distributed locks.
+
+## File map
+- app/core.py: domain validations and transactions.
+- app/mcp_server.py: tool schemas, auth and official transport.
+- app/main.py: REST, SSE, static serving.
+- app/agent.py: planner, optional LLM enrichment, tool chain, state transitions.
+- web/: browser UI; no build pipeline.
+- evals/: original-intent evaluator and actual run report.
+- tests/: adversarial real HTTP integration + optional browser smoke.
+
+## Remaining release gates
+Review code, run browser smoke on a real browser, configure public hosting with persistent storage, run the remote probe, and verify judge access. Do not submit until you have checked both URLs.
