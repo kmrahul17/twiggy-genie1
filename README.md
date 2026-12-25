@@ -2,6 +2,25 @@
 
 **Your food. Your rules.** A safety-first conversational food ordering system for India AI Open Round 2. The app uses the original contest dataset, real MCP Streamable HTTP tools and transactional checkout. This is a simulation: no money is charged and no actual deliveries occur.
 
+## Live demo & reproducible evidence
+
+- [Try Genie](https://twiggy-genie1.onrender.com/) — quick demo requires no email or password.
+- [Safety Lab](https://twiggy-genie1.onrender.com/lab) — execute ten isolated commerce guardrail scenarios.
+- MCP endpoint: `https://twiggy-genie1.onrender.com/mcp`; obtain an evaluation bearer token via `POST /api/eval/token` as documented below.
+- [Architecture](ARCHITECTURE.md) · [Walkthrough](WALKTHROUGH.md) · [Public MCP probe transcript](evals/public_mcp_probe.txt)
+
+| Evidence | Observed result | Scope |
+|---|---|---|
+| Public MCP SDK probe | 27/27 assertions, 8/8 tools, 27.00 s | Maintainer's external HTTPS run, includes simulated checkout and cancellation |
+| Live Safety Lab | 10/10 passed | Executed on Render; shared commerce service |
+| Original sample-intent evaluation | 34/40 (85%), 0 observed constraint violations | Recorded local deterministic mode, all 40 cases |
+| Alternative recovery | 6/6 | Separate explicit user-approved substitute workflows |
+| Multi-turn development regression | 1/10 before → 10/10 after | Separate local regression, not judge-hidden cases |
+| Automated backend tests | 34/34 | Local REST/MCP integration and safety tests |
+| Tracking renderer tests | 2/2 | Local JavaScript DOM-contract tests |
+
+These are measured development results, not competition scores. The supplied catalogue is unchanged. Real payments and deliveries are outside the simulation.
+
 ## Quick start
 
 Python 3.12 recommended. From the repository root:
@@ -40,7 +59,7 @@ python scripts/mcp_probe.py https://twiggy-genie1.onrender.com --full
 
 The full probe uses two fresh eval users, verifies a filtered search, original menu, direct unsafe-dish rejection, cart contents, user isolation, invented/cross-user/stale/replayed confirmations, simulated placement, tracking and cancellation. It creates no real payments or deliveries, prints no bearer or confirmation secrets, and normally cancels the simulated test order before it advances past ACCEPTED. Slow networks may make cancellation ineligible; inspect the reported failure rather than changing the server's cancellation rules. The default invocation is read-only with respect to carts/orders. A complete test using the official client over actual TCP is also in `tests/test_security.py`.
 
-Latest local full probe: **27 assertions passed**, protocol `2025-11-25`, four constrained dish matches, **1.33 s** elapsed on a separate local TCP server with a temporary database and `ORDER_STEP_SECONDS=60`. The same command against Render from the coding workspace could not reach DNS; the new full external HTTPS run is pending. Earlier public wire tests and the deployed browser's successful simulated checkout/stream are separate evidence, not a substitute for the public official-client probe.
+Latest local full probe: **27 assertions passed**, protocol `2025-11-25`, four constrained dish matches, **1.33 s** elapsed on a separate local TCP server with a temporary database and `ORDER_STEP_SECONDS=60`. The maintainer then ran the same command from a separate Windows laptop against the public HTTPS deployment: **27/27 assertions passed**, protocol `2025-11-25`, four constrained matches, **27.00 s** elapsed for the entire audit. See [the supplied terminal transcript](evals/public_mcp_probe.txt). The 27 seconds are not per-message latency. The coding workspace itself could not resolve the public hostname.
 
 | Tool | Inputs (not exhaustive) | Returns |
 |---|---|---|
@@ -64,7 +83,7 @@ Auth is bearer-token based, not interactive OAuth registration; a compatible rea
 - M5: authoritative diet/allergen/availability/ETA/budget checks at mutation, preview and transaction commit. Raw restaurant descriptions never reach the model/client; generated descriptions only name cuisine/city. Genie asks twice for totals above ₹2,000 or default budget. External MCP clients are required to obtain explicit user approval; the server can validate tokens and approval flags but cannot independently prove a human read a third-party assistant's UI.
 - M6: 40-intent end-to-end evaluator with fresh test tokens, actual MCP client calls and state assertions, normal confirmation follow-ups, latency/cost/tool-call metrics. See below.
 
-Good-to-have: order-history memory and reordering with new validation; live SSE order status both in chat and cart. Bonus: deterministic IST time-of-day suggestions; optional Sarvam-backed voice input + read-aloud English replies; common Roman-Hindi/Hinglish intents normalized into the same planner. Browser speech recognition and speech synthesis are fallback capabilities when Sarvam is not configured. Voice adapter tests use mocked provider responses; real provider verification requires the deployed key and a microphone. No unsupported feature claims.
+Good-to-have: order-history memory and reordering with new validation; live SSE order status in chat and the persistent tracking strip. Bonus: deterministic IST time-of-day suggestions; optional Sarvam-backed voice input + read-aloud English replies; common Roman-Hindi/Hinglish intents normalized into the same planner. Browser speech recognition and speech synthesis are fallback capabilities when Sarvam is not configured. Voice adapter tests use mocked provider responses; real provider verification requires the deployed key and a microphone. No unsupported feature claims.
 
 ## Interactive Safety Lab
 
@@ -84,7 +103,7 @@ pip install playwright
 python tests/browser_smoke.py
 ```
 
-The eval script uses an isolated in-memory database; it never orders for real. The test suite launches a separate local server and checks the actual MCP handshake, auth, original IDs, diet, allergens, closed restaurants, cart isolation, confirmation ownership/staleness/replay/race, budget, injected data, multi-turn checkout, and recommendation selection, replacement and stale/cross-user rejection. The MCP/security integration, Safety Lab API, semantic/parser, voice/Hinglish and personalization tests passed locally (34 total after including the negated-reorder parser test). The MCP/security groups include all eight real dataset injection descriptions, combined allergy expressions, search sorting and unavailable-item recovery. Browser smoke requires a real Chromium binary (set CHROMIUM_PATH if needed). The browser smoke attempt failed at startup because /usr/lib/chromium/chromium is absent in the execution environment. JavaScript syntax was checked; the changed UI must still be verified in a real browser after deployment.
+The eval script uses an isolated in-memory database; it never orders for real. The test suite launches a separate local server and checks the actual MCP handshake, auth, original IDs, diet, allergens, closed restaurants, cart isolation, confirmation ownership/staleness/replay/race, budget, injected data, multi-turn checkout, and recommendation selection, replacement and stale/cross-user rejection. The MCP/security integration, Safety Lab API, semantic/parser, voice/Hinglish and personalization tests passed locally (34 total after including the negated-reorder parser test). The MCP/security groups include all eight real dataset injection descriptions, combined allergy expressions, search sorting and unavailable-item recovery. Browser smoke requires a real Chromium binary (set CHROMIUM_PATH if needed). The browser smoke attempt failed at startup because /usr/lib/chromium/chromium is absent in the execution environment. JavaScript syntax was checked; Desktop checkout, automatic tracking progression, tracking dialog and restoration after refresh were subsequently verified on Render in a browser. The automated complete browser smoke and mobile visual check remain separate outstanding checks.
 
 Latest measured run (strict evaluation): **34/40 (85.0%)**, **0 constraint violations**, **3.77 average tool calls**, **258.67 ms average local end-to-end latency**, **$0 model cost**. See `evals/report.json` for the latest locally measured results, including each case and failed checks. Deterministic planner mode has no paid model calls, so its measured model cost is $0; this is not a claim about hosting cost or Groq pricing. Latency is local in-process end-to-end, not public-network latency.
 
@@ -123,7 +142,7 @@ Choose **What’s good right now?** from the welcome screen, or try "recommend b
 
 **My usual** uses owned, non-cancelled past orders, counts distinct orders containing each dish, and breaks ties by recency. The most-ordered dish is checked against the current MCP catalogue, city, diet, allergens, budget and ETA; if unavailable the agent refuses rather than silently substituting. A first-time user is asked what they want instead of being shown fictional history. Selecting the offered dish or explicitly saying "reorder my usual" creates only a validated draft and fresh preview, never a placed order. No history from other users is used or passed to the LLM. The original repeat-last-order command remains available.
 
-Local integration tests exercise contextual constraints, past-order frequency (excluding cancellation), per-user isolation, allergy changes, and SSE delivery events. The SSE test uses simulated time shifts to observe PLACED → ACCEPTED → DELIVERED and rejects an unauthorized user's stream. The existing lifecycle tests cover all five order statuses. The welcome chips still require visual verification after deploying this update.
+Local integration tests exercise contextual constraints, past-order frequency (excluding cancellation), per-user isolation, allergy changes, and SSE delivery events. The SSE test uses simulated time shifts to observe PLACED → ACCEPTED → DELIVERED and rejects an unauthorized user's stream. The existing lifecycle tests cover all five order statuses. The live welcome chips and time-context recommendations were subsequently observed in the deployed browser.
 
 ## Optional multilingual voice and Hinglish
 

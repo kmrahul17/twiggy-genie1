@@ -35,7 +35,7 @@ Use your own account and the deployed URL after passing the release checklist. D
 - tests/: adversarial real HTTP integration + optional browser smoke.
 
 ## Remaining release gates
-Review code, run browser smoke on a real browser, configure public hosting with persistent storage, run the remote probe, and verify judge access. Do not submit until you have checked both URLs.
+Review code, finish the mobile/browser smoke check, verify Render uptime and persistent storage through January 31, and verify judge access. The external MCP probe has passed. Do not submit until you have checked both URLs.
 
 
 ## Safety Lab demo
@@ -61,7 +61,7 @@ With the private Sarvam key configured, click the mic, speak “Mujhe 300 rupaye
 4. Ask "swap it for idli sambar". The agent revalidates through the same MCP tools and gives a fresh preview if eligible; explicitly confirm only when ready.
 5. Try "show me food within 30 minutes" (ETA only, not ₹30), "I have a sesame allergy" (unverified allergy refusal), and "make it -2" (invalid quantity).
 
-Latest deterministic local evidence: 28 automated tests, 34/40 strict intents with zero violations, 6/6 user-approved unavailable-catalog recovery, and 10/10 development regressions. Do not claim the new UI or Groq behavior has been tested live until the new build is deployed and checked.
+Latest deterministic local evidence: 34 automated tests, 34/40 strict intents with zero violations, 6/6 user-approved unavailable-catalog recovery, and 10/10 development regressions. Desktop checkout and tracking have been verified on Render; the local deterministic evaluation and live Groq behaviour are different evidence.
 
 
 ## Demonstrate personalization
@@ -69,4 +69,4 @@ Latest deterministic local evidence: 28 automated tests, 34/40 strict intents wi
 Try "recommend breakfast under 300 within 45 minutes" with peanut allergy and vegetarian profile. Explain that the meal period uses IST, dish-name keywords are a soft ranking signal and the candidate set already passed authoritative MCP filters. No separate ML training is necessary. After making two simulated orders of the same item, choose My usual; frequency and recency are derived only from that user's non-cancelled orders. Change to a conflicting allergy and demonstrate that the usual is refused. The existing SSE pipeline is exercised by an authenticated integration test that advances simulated order time and verifies streaming and user ownership.
 
 ### External MCP proof
-Run `python scripts/mcp_probe.py https://twiggy-genie1.onrender.com --full` from a network with public DNS access. Explain that the script uses the official SDK over Streamable HTTP, independent of the web UI. The evaluation token creates a fresh isolated profile, and a second evaluation user exercises cross-user rejection. The local full probe passed 27 assertions; do not describe it as a successful public SDK test until the HTTPS command passes.
+Run `python scripts/mcp_probe.py https://twiggy-genie1.onrender.com --full` from a network with public DNS access. Explain that the script uses the official SDK over Streamable HTTP, independent of the web UI. The evaluation token creates a fresh isolated profile, and a second evaluation user exercises cross-user rejection. The maintainer’s external HTTPS run passed all 27 assertions, with 8 tools and 27.00 seconds total elapsed. See `evals/public_mcp_probe.txt`. The local full probe previously completed in 1.33 seconds; neither total is a per-chat latency metric.
