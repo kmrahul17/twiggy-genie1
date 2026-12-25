@@ -75,8 +75,8 @@ def get_menu(restaurant_id:str)->Result:
     """Get a restaurant by exact original Rxxx ID, dishes, allergen labels, and eligibility."""
     return result(store.menu(user(),restaurant_id))
 @mcp.tool()
-def add_to_cart(dish_id:str,quantity:Annotated[int,Field(ge=0,le=100)]=1,operation:Literal["add","set","replace","remove","clear"]="add",replace_dish_id:str|None=None,max_total:Annotated[int|None,Field(ge=1)]=None,exclude_allergens:list[str]|None=None,diet:Diet|None=None,max_eta_minutes:Annotated[int|None,Field(ge=1)]=None,allow_over_budget:bool=False)->Result:
-    """Validate an item before changing the user's draft cart. Use set for quantity, replace for a swap, remove or clear. Explicit limits cannot be silently relaxed. allow_over_budget stages a draft only; checkout still requires additional consent."""
+def add_to_cart(dish_id:str,quantity:Annotated[int,Field(ge=0,le=100)]=1,operation:Literal["add","set","replace","remove","clear","start_new"]="add",replace_dish_id:str|None=None,max_total:Annotated[int|None,Field(ge=1)]=None,exclude_allergens:list[str]|None=None,diet:Diet|None=None,max_eta_minutes:Annotated[int|None,Field(ge=1)]=None,allow_over_budget:bool=False)->Result:
+    """Validate an item before changing the user's draft cart. Use set for quantity, replace for a swap, remove or clear. start_new atomically replaces the draft with one dish after explicit user choice. Explicit limits cannot be silently relaxed. allow_over_budget stages a draft only; checkout still requires additional consent."""
     return result(store.add(user(),dish_id,quantity,operation,replace_dish_id,max_total,exclude_allergens,diet,max_eta_minutes,allow_over_budget))
 @mcp.tool()
 def view_cart()->Result:

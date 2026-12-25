@@ -43,7 +43,7 @@
 </main>
 <main id="workspace" class="app-shell hidden">
   <aside class="sidebar" id="sidebar" aria-label="Workspace navigation">
-    <div class="side-content"><div class="eyebrow">WORKSPACE</div><button id="newChat" class="sidebutton active">✳ <span>Genie chat</span></button><button id="ordersBtn" class="sidebutton">▤ <span>Order history</span></button>
+    <div class="side-content"><div class="eyebrow">WORKSPACE</div><button id="newChat" class="sidebutton active">＋ <span>New chat</span></button><button id="ordersBtn" class="sidebutton">▤ <span>Order history</span></button>
       <a href="/lab" class="sidebutton lab-side" target="_blank" rel="noopener">◇ <span>Safety Lab</span></a><div class="eyebrow side-gap">YOUR PREFERENCES</div><div id="profileSummary" class="profile-card"></div>
       <div class="eyebrow side-gap">CONNECTED TO MCP</div><div class="mcp-card"><span class="status-dot"></span><span><strong>8 live tools</strong><small>Secure, per-user access</small></span></div>
       <button id="mcpBtn" class="sidebutton">⌘ <span>Connect an AI client</span></button>
@@ -55,15 +55,15 @@
       <div class="welcome"><span class="hero-mark">✳</span><h1>What's on your mind?</h1><p>Ask for anything. I'll find options that fit your preferences.</p><div class="quick-grid" id="quickPrompts"></div></div>
     </div>
     <div id="confirmActions" class="confirm-actions hidden"><span id="confirmSummary">Review order</span><button id="confirmYes" class="primary compact">Confirm order</button><button id="confirmNo" class="outline">Not now</button></div>
-    <form id="chatForm" class="composer"><button id="voice" type="button" class="voice" title="Record a voice request" aria-label="Record a voice request" aria-pressed="false">🎙</button><textarea id="message" rows="1" placeholder="Try: spicy vegetarian food under ₹300…" aria-label="Message Genie" required></textarea><button id="send" class="send" type="submit" aria-label="Send message">➜</button></form>
+    <form id="chatForm" class="composer"><button id="voice" type="button" class="voice" title="Record a voice request" aria-label="Record a voice request" aria-pressed="false">🎙</button><textarea id="message" rows="1" placeholder="Try: spicy vegetarian food under ₹300…" aria-label="Message Genie" maxlength="1600" required></textarea><button id="send" class="send" type="submit" aria-label="Send message">➜</button></form>
     <div id="voiceStatus" class="voice-status" role="status">Voice input · Check the transcript before sending.</div>
     <div class="composer-foot">Genie verifies menu data before ordering. <span>Simulated checkout · No real payments.</span></div>
   </section>
   <aside class="cart-panel" id="cartPanel" aria-label="Your cart">
     <div class="cart-head"><div><div class="eyebrow">ORDER DRAFT</div><h2>Your cart <span id="cartCount" class="hidden">0</span></h2></div><button class="drawer-close ghost" id="closeCart" aria-label="Close cart">✕</button></div>
     <div id="cartItems" class="cart-items"></div>
-    <div id="cartTotals" class="cart-totals hidden"><div><span>Subtotal</span><strong id="subtotal">₹0</strong></div><div><span>Estimated delivery</span><strong id="eta">—</strong></div><div class="total"><span>Total</span><strong id="total">₹0</strong></div><div id="budgetWarning"></div><button id="reviewCart" class="outline review-cart" type="button">Review order <span aria-hidden="true">→</span></button></div>
-    <div class="safety-card"><div class="safety-icon">✓</div><div><strong>Safety checks</strong><p>Every cart mutation rechecks your diet, allergens and restaurant availability. Prices come from the catalog.</p></div></div>
+    <div id="cartTotals" class="cart-totals hidden"><div><span>Subtotal</span><strong id="subtotal">₹0</strong></div><div><span>Estimated delivery</span><strong id="eta">—</strong></div><div class="total"><span>Total</span><strong id="total">₹0</strong></div><div class="budget-meter"><div><span id="budgetLabel">Budget</span><span id="budgetAmount"></span></div><progress id="budgetProgress" max="100" value="0"></progress></div><div id="budgetWarning" role="status"></div><button id="reviewCart" class="outline review-cart" type="button">Review order <span aria-hidden="true">→</span></button><button id="clearCart" class="ghost clear-draft" type="button">Clear draft</button></div>
+    <div class="safety-card" id="safetyCard"><div class="safety-icon" id="safetyIcon">✓</div><div><strong id="safetyTitle">Safety checks</strong><p id="safetyText">Genie checks the menu labels and your food preferences before ordering.</p></div></div>
     <div id="tracking" class="tracking hidden"><div class="eyebrow">ORDER TRACKING</div><h3 id="trackId"></h3><div id="timeline"></div><button id="cancelBtn" class="outline">Cancel order</button></div>
   </aside>
 </main>

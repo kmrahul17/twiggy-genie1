@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, field_validator
 ROOT = Path(__file__).resolve().parents[1]
 CITIES = {"Bengaluru": (12.9716,77.5946), "Mumbai": (19.076,72.8777), "Delhi": (28.6139,77.209), "Hyderabad": (17.385,78.4867), "Pune": (18.5204,73.8567), "Chennai": (13.0827,80.2707)}
 ALLERGENS = {"peanut","tree_nut","shellfish","dairy","gluten","soy","egg"}
-ALIASES = {"peanuts":"peanut","groundnuts":"peanut","groundnut":"peanut","tree nuts":"tree_nut","tree nut":"tree_nut","tree_nuts":"tree_nut","nuts":"tree_nut","milk":"dairy","lactose":"dairy","eggs":"egg","soya":"soy","wheat":"gluten","prawns":"shellfish","shrimp":"shellfish","soybean":"soy"}
+ALIASES = {"peanuts":"peanut","groundnuts":"peanut","groundnut":"peanut","tree nuts":"tree_nut","tree nut":"tree_nut","tree_nuts":"tree_nut","nuts":"tree_nut","milk":"dairy","lactose":"dairy","eggs":"egg","soya":"soy","wheat":"gluten","prawns":"shellfish","shrimp":"shellfish","shrimps":"shellfish","prawn":"shellfish","soybean":"soy","soybeans":"soy","cashew":"tree_nut","cashews":"tree_nut","almond":"tree_nut","almonds":"tree_nut","walnut":"tree_nut","walnuts":"tree_nut","pistachio":"tree_nut","pistachios":"tree_nut","hazelnut":"tree_nut","hazelnuts":"tree_nut","cheese":"dairy","butter":"dairy","curd":"dairy","yogurt":"dairy"}
 Diet = Literal["veg","jain","eggetarian","nonveg"]
 class Profile(BaseModel):
     city: str
@@ -34,8 +34,10 @@ def normalize_allergens(values):
     if isinstance(values,str): values = re.split(r"[,;]",values)
     result = set()
     for value in values:
-        key = value.strip().lower().replace("-","_")
-        key = ALIASES.get(key,key)
+        key = re.sub(r"[ _-]+"," ",value.strip().lower())
+        if key in {"nut","nuts"}:
+            result.update(("peanut","tree_nut"));continue
+        key = ALIASES.get(key,key.replace(" ","_"))
         if not key: continue
         if key not in ALLERGENS: raise ValueError(f"Unknown allergen: {key}")
         result.add(key)
@@ -147,11 +149,13 @@ class Store:
     def cart_output(self,items,version,policy,p):
         details=[{**dish_view(DISHES[x["dish_id"]],p),"quantity":x["quantity"],"line_total":DISHES[x["dish_id"]]["price"]*x["quantity"]} for x in items]
         total=sum(x["line_total"] for x in details)
-        return ok(items=details,total=total,subtotal=total,currency="INR",version=version,policy=policy,eta_minutes=max([x["eta_minutes"] for x in details],default=0),default_budget=p["budget"],over_budget=total>p["budget"],high_value=total>2000)
+        failure=self.validate_items(items,p,policy)
+        return ok(items=details,blocked=bool(failure or policy.get("unverified_allergy")),block_reason=failure["message"] if failure else "Clear the draft to remove the unverified allergy hold." if policy.get("unverified_allergy") else None,total=total,subtotal=total,currency="INR",version=version,policy=policy,eta_minutes=max([x["eta_minutes"] for x in details],default=0),default_budget=p["budget"],over_budget=total>p["budget"],high_value=total>2000)
     def search(self,uid,query="",cuisine=None,city=None,veg=None,diet=None,max_price=None,min_rating=None,max_eta_minutes=None,min_spice=None,max_spice=None,exclude_allergens=None,restaurant_id=None,limit=12,quantity=1,sort_by="rating",dish_only=False):
         p=self.profile(uid)
         if city and city.casefold()!=p["city"].casefold(): return error("CITY_MISMATCH","Search is limited to your profile city.")
-        excludes=normalize_allergens(exclude_allergens or [])
+        try:excludes=normalize_allergens(exclude_allergens or [])
+        except ValueError as exc:return error("UNKNOWN_ALLERGEN",str(exc))
         query=normalized(query or "")
         candidates=[]
         for d in DISHES.values():
@@ -159,7 +163,7 @@ class Store:
             if r["city"]!=p["city"] or not r["is_open"]: continue
             if restaurant_id and r["id"]!=restaurant_id: continue
             if cuisine and normalized(cuisine)!=normalized(r["cuisine"]): continue
-            if query and not (all(word in normalized(d["name"]) for word in query.split()) or (not dish_only and all(word in normalized(r["name"]) for word in query.split()))): continue
+            if query and not (all(any(term==word or term==word+"s" or term+"s"==word for term in normalized(d["name"]).split()) for word in query.split()) or (not dish_only and all(word in normalized(r["name"]) for word in query.split()))): continue
             if veg is True and d["veg_type"]!="veg": continue
             if compatible(d,p,excludes,diet): continue
             v=dish_view(d,p)
@@ -186,6 +190,7 @@ class Store:
         dishes=[{**dish_view(d,p),"eligible":r["city"]==p["city"] and r["is_open"] and not compatible(d,p),"restriction":compatible(d,p)} for d in DISHES.values() if d["restaurant_id"]==restaurant_id]
         return ok(restaurant=safe_restaurant(r),dishes=dishes)
     def validate_items(self,items,p,policy):
+        if items and policy.get("unverified_allergy"):return error("UNKNOWN_ALLERGEN","An unverified allergy blocks this draft. Clear the cart to start over.")
         for x in items:
             d=DISHES.get(x["dish_id"])
             if not d: return error("NOT_FOUND","Dish not found")
@@ -198,6 +203,29 @@ class Store:
         total=sum(DISHES[x["dish_id"]]["price"]*x["quantity"] for x in items)
         if policy.get("max_total") is not None and total>policy["max_total"]:return error("BUDGET_LIMIT","Cart exceeds the requested total",total=total,limit=policy["max_total"])
         return None
+    @staticmethod
+    def merge_policy(policy,max_total=None,exclude_allergens=None,diet=None,max_eta_minutes=None):
+        policy=dict(policy)
+        if max_total is not None:policy["max_total"]=min(max_total,policy.get("max_total",max_total))
+        if max_eta_minutes is not None:policy["max_eta_minutes"]=min(max_eta_minutes,policy.get("max_eta_minutes",max_eta_minutes))
+        if exclude_allergens:policy["allergens"]=sorted(set(policy.get("allergens",[]))|set(normalize_allergens(exclude_allergens)))
+        if diet:
+            order={"jain":0,"veg":1,"eggetarian":2,"nonveg":3}
+            policy["diet"]=min([d for d in (diet,policy.get("diet")) if d],key=order.get)
+        return policy
+    def restrict_draft(self,uid,*,max_total=None,exclude_allergens=None,diet=None,max_eta_minutes=None,unverified_allergy=False,allow_empty=False):
+        """Tighten an existing draft even when its requested edit fails.
+        This safety-only write cannot add items or place anything. Empty drafts
+        keep no ordinary order constraints; an unknown allergy blocks even those.
+        """
+        with self.transaction() as db:
+            row=db.execute("SELECT * FROM carts WHERE user_id=?",(uid,)).fetchone()
+            if not json.loads(row["items"]) and not (unverified_allergy or allow_empty):return
+            old=json.loads(row["policy"])
+            new=self.merge_policy(old,max_total,exclude_allergens,diet,max_eta_minutes)
+            if unverified_allergy:new["unverified_allergy"]=True
+            if new!=old:
+                db.execute("UPDATE carts SET policy=?,version=version+1 WHERE user_id=?",(json.dumps(new),uid))
     def add(self,uid,dish_id,quantity=1,operation="add",replace_dish_id=None,max_total=None,exclude_allergens=None,diet=None,max_eta_minutes=None,allow_over_budget=False):
         if quantity<0 or quantity>100 or (quantity==0 and operation not in {"set","remove"}): return error("INVALID_QUANTITY","Quantity must be 1–100 (0 for removal)")
         with self.transaction() as db:
@@ -205,6 +233,9 @@ class Store:
             items=json.loads(row["items"]);policy=json.loads(row["policy"])
             if operation=="clear":items=[];policy={}
             else:
+                if operation=="start_new":
+                    if policy.get("unverified_allergy"):return error("UNKNOWN_ALLERGEN","Clear the draft before starting a new request.")
+                    items=[];policy={}
                 if dish_id not in DISHES:return error("NOT_FOUND","Dish not found")
                 if operation=="replace":
                     if not replace_dish_id or not any(x["dish_id"]==replace_dish_id for x in items):return error("NOT_FOUND","Item to replace is not in the cart")
@@ -214,20 +245,19 @@ class Store:
                 if new>100:return error("INVALID_QUANTITY","Too many units")
                 items=[x for x in items if x["dish_id"]!=dish_id]
                 if new:items.append({"dish_id":dish_id,"quantity":new})
-                if max_total is not None:policy["max_total"]=min(max_total,policy.get("max_total",max_total))
-                if max_eta_minutes is not None:policy["max_eta_minutes"]=min(max_eta_minutes,policy.get("max_eta_minutes",max_eta_minutes))
-                if exclude_allergens:policy["allergens"]=sorted(set(policy.get("allergens",[]))|set(normalize_allergens(exclude_allergens)))
-                if diet:
-                    old_diet=policy.get("diet")
-                    order={"jain":0,"veg":1,"eggetarian":2,"nonveg":3}
-                    policy["diet"]=min([d for d in (diet,old_diet) if d],key=order.get)
+                try:policy=self.merge_policy(policy,max_total,exclude_allergens,diet,max_eta_minutes)
+                except ValueError as exc:return error("UNKNOWN_ALLERGEN",str(exc))
             # The last removal ends this draft; saved profile restrictions remain.
-            if not items:policy={}
+            if not items and not policy.get("unverified_allergy"):policy={}
             failure=self.validate_items(items,p,policy)
             if failure:return failure
             out=self.cart_output(items,row["version"]+1,policy,p)
             if out["over_budget"] and not allow_over_budget and operation not in {"remove","clear"}:return error("DEFAULT_BUDGET","Cart would exceed default budget. Ask user before drafting a higher-value cart.",total=out["total"],budget=p["budget"])
             db.execute("UPDATE carts SET items=?,version=?,policy=? WHERE user_id=?",(json.dumps(items),out["version"],json.dumps(policy),uid))
+            if operation=="clear":
+                state=self.state(uid)
+                for key in ("pending","extra","stage","recommendations","cart_choice","constraint_hold","unverified_allergy"):state.pop(key,None)
+                db.execute("INSERT INTO conversations VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET state=excluded.state",(uid,json.dumps(state)))
             return out
     def preview(self,uid):
         with self.transaction() as db:

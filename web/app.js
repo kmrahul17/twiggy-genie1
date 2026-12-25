@@ -32,14 +32,18 @@ function renderCart(c){
   for(const id of ['cartCount','mobileCount']){$(id).textContent=count;show(id,count>0)}
   $('mobileCart').setAttribute('aria-label','Open cart · '+count+' items');
   const list=$('cartItems');list.replaceChildren();show('cartTotals',items.length>0);
-  $('reviewCart').disabled=busy||cartEditing;updateChoices(c);
+  $('reviewCart').disabled=busy||cartEditing||!!c.blocked;$('clearCart').disabled=busy||cartEditing;updateChoices(c);
+  $('safetyCard').classList.toggle('blocked',!!c.blocked);
+  $('safetyIcon').textContent=c.blocked?'!':'✓';
+  $('safetyTitle').textContent=c.blocked?'Draft needs attention':items.length?'Menu checks passed':'Safety checks';
+  $('safetyText').textContent=c.blocked?(c.block_reason||'Resolve the conflicting restriction before trying to order.'):'Diet, listed allergens and availability are checked. Cross-contact is not verified.';
   if(!items.length){
     const empty=el('div','empty'),icon=el('div','bag-icon');
     icon.setAttribute('aria-hidden','true');
     const title=el('strong','','Your cart is empty');
-    const hint=el('p','empty-hint',activeOrder?'Your latest order is in tracking below.':'Ask Genie for a meal to start your order.');
+    const hint=el('p','empty-hint',c.blocked?'Clear the draft to start a new request.':activeOrder?'Your latest order is in tracking below.':'Ask Genie for a meal to start your order.');
     const start=el('button','outline empty-action','Find a meal');
-    start.type='button';start.onclick=()=>{closeDrawers();$('message').focus()};
+    start.type='button';if(c.blocked){start.textContent='Clear draft';start.onclick=()=>{closeDrawers();send('clear cart')}}else start.onclick=()=>{closeDrawers();$('message').focus()};
     empty.append(icon,title,hint,start);list.append(empty);
   }
   for(const i of items){
@@ -70,9 +74,15 @@ function renderCart(c){
     left.append(q);line.append(left,el('strong','price',money(i.line_total)));list.append(line);
   }
   $('subtotal').textContent=money(c.subtotal);$('total').textContent=money(c.total);$('eta').textContent=c.eta_minutes+' min';
+  const explicit=c.policy?.max_total,cap=explicit??c.default_budget??profile?.budget??500;
+  $('budgetLabel').textContent=explicit?'Requested budget':'Default budget';$('budgetAmount').textContent=money(c.total)+' / '+money(cap);
+  $('budgetProgress').value=Math.min(100,c.total/cap*100);
+  $('budgetProgress').classList.toggle('over-budget',c.total>cap);
   $('budgetWarning').replaceChildren();
+  if(c.blocked)$('budgetWarning').append(el('p','warning','Checkout blocked. Change or clear your draft.'));
   if(c.over_budget||c.high_value)$('budgetWarning').append(el('p','warning','Additional approval needed: '+(c.high_value?'high-value order':'above default budget')));
 }
+$('clearCart').onclick=()=>{if(!busy&&!cartEditing){closeDrawers();send('clear cart')}};
 $('reviewCart').onclick=()=>{if(!busy&&!cartEditing){closeDrawers();send('Review cart')}};
 function scroll(){const m=$('messages');m.scrollTop=m.scrollHeight}
 function newAgent(){const wrap=el('div','agentmessage'),content=el('div','agentcontent'),body=el('div','bubble','Checking your request…'),trace=el('details','trace');trace.hidden=true;trace.append(el('summary','','Tool activity'));content.append(el('div','agentname','Genie'),trace,body);wrap.append(el('div','agentbadge','✳'),content);$('messages').append(wrap);return {content,body,trace}}
@@ -91,8 +101,8 @@ function cards(items,node,selection){
   if(!items?.length)return;
   const grid=el('div','dish-grid');
   for(const d of items){
-    const card=el('div','dish');
-    card.append(el('strong','',d.name),el('small','',d.restaurant_name),el('span','price',money(d.price)),el('small','',d.eta_minutes+' min · ★ '+d.rating));
+    const card=el('div','dish'),qty=selection?.quantity||1;
+    card.append(el('strong','',d.name),el('small','',d.restaurant_name),el('span','price',money(d.price*qty)), ...(qty>1?[el('small','',qty+' × '+money(d.price))]:[]),el('small','',d.eta_minutes+' min · ★ '+d.rating));
     const tags=el('div','tags');tags.append(el('span','tag',label(d.veg_type)),el('span','tag','Spice '+d.spice_level+'/5'));
     card.append(tags,el('small','',d.allergens.length?'Contains: '+d.allergens.map(label).join(', '):'No listed allergens'));
     if(selection){
@@ -105,13 +115,13 @@ function cards(items,node,selection){
   }
   node.append(grid);
 }
-async function send(message,displayMessage=message){if(!message.trim()||busy||cartEditing||voiceBusy||!token)return;busy=true;$('voice').disabled=true;stopPlayback();$('reviewCart').disabled=true;document.querySelectorAll('.qty button,.dish-choice').forEach(b=>b.disabled=true);$('send').disabled=true;show('confirmActions',false);$('messages').querySelector('.welcome')?.remove();$('messages').append(el('div','bubble userbubble',displayMessage));const agent=newAgent();scroll();try{await stream('/api/chat',{message},event=>{if(event.type==='status')agent.body.textContent=event.message;else if(event.type==='tool')traceRow(event,agent.trace);else if(event.type==='result'){agent.body.textContent=event.reply;if(event.selection)activeSelection=event.selection;else if(!['Review cart','preview my cart','no'].includes(message))activeSelection=null;cards(event.cards,agent.content,event.selection);if(event.preview){invalidatePreview();const p=el('div','preview order-preview');p.append(el('h4','','Order preview · '+money(event.preview.total)),el('p','',(event.preview.items||[]).map(i=>i.quantity+' × '+i.name).join(' · ')),el('p','preview-status','ETA '+event.preview.eta_minutes+' min · No order placed'));agent.content.append(p)}renderCart(event.cart);if(['preview','extra_confirmation'].includes(event.outcome)){show('confirmActions',true);$('confirmSummary').textContent=event.outcome==='extra_confirmation'?'Extra approval · '+money(event.cart.total):'Review · '+money(event.cart.total);$('confirmYes').textContent=event.outcome==='extra_confirmation'?'Confirm again':'Confirm order'}if(event.order?.ok&&event.order.order_id){invalidatePreview();trackingMessage=el('p','preview','Tracking order…');agent.content.append(trackingMessage);track(event.order.order_id)}if(event.meta)agent.content.append(el('small','muted',event.meta.model));if(event.voice_reply_id||window.speechSynthesis)addSpeakButton(event,agent.content);}scroll()})}catch(e){agent.body.textContent='Could not finish: '+e.message}finally{busy=false;$('send').disabled=false;$('voice').disabled=false;try{renderCart(await api('/api/cart'))}catch{}scroll();$('message').focus()}}
+async function send(message,displayMessage=message){if(!message.trim()||busy||cartEditing||voiceBusy||!token)return;busy=true;$('voice').disabled=true;stopPlayback();$('reviewCart').disabled=true;document.querySelectorAll('.qty button,.dish-choice').forEach(b=>b.disabled=true);$('send').disabled=true;show('confirmActions',false);if(!/^(yes|confirm again|track\b)/i.test(message.trim()))invalidatePreview();$('messages').querySelector('.welcome')?.remove();$('messages').append(el('div','bubble userbubble',displayMessage));const agent=newAgent();let completed=false;scroll();try{await stream('/api/chat',{message},event=>{if(event.type==='status')agent.body.textContent=event.message;else if(event.type==='tool')traceRow(event,agent.trace);else if(event.type==='result'){completed=event.outcome!=='error';agent.body.textContent=event.reply;agent.trace.open=false;if(event.selection)activeSelection=event.selection;else if(!['Review cart','preview my cart','no'].includes(message))activeSelection=null;cards(event.cards,agent.content,event.selection);if(event.preview){invalidatePreview();const p=el('div','preview order-preview');p.append(el('h4','','Order preview · '+money(event.preview.total)),el('p','',(event.preview.items||[]).map(i=>i.quantity+' × '+i.name).join(' · ')),el('p','preview-status','ETA '+event.preview.eta_minutes+' min · No order placed'));agent.content.append(p)}renderCart(event.cart);if(['preview','extra_confirmation'].includes(event.outcome)){show('confirmActions',true);$('confirmSummary').textContent=event.outcome==='extra_confirmation'?'Extra approval · '+money(event.cart.total):'Review · '+money(event.cart.total);$('confirmYes').textContent=event.outcome==='extra_confirmation'?'Confirm again':'Confirm order'}if(event.order?.ok&&event.order.order_id){invalidatePreview();trackingMessage=el('p','preview','Tracking order…');agent.content.append(trackingMessage);track(event.order.order_id)}if(event.meta)agent.content.append(el('small','muted',event.meta.model));if(event.voice_reply_id||window.speechSynthesis)addSpeakButton(event,agent.content);}scroll()})}catch(e){agent.body.textContent='Could not finish: '+e.message}finally{busy=false;$('send').disabled=false;$('voice').disabled=false;try{renderCart(await api('/api/cart'))}catch{}scroll();$('message').focus()}return completed}
 $('chatForm').onsubmit=e=>{e.preventDefault();if(busy||cartEditing||voiceBusy)return;const text=$('message').value;$('message').value='';$('message').style.height='auto';send(text)};
 $('message').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('chatForm').requestSubmit()}};
 $('confirmYes').onclick=()=>send($('confirmYes').textContent==='Confirm again'?'confirm again':'yes');$('confirmNo').onclick=()=>send('no');
 const prompts=[['₹','Something spicy under ₹300'],['✳','A light meal under ₹350'],['◷','Food arriving within 30 minutes'],['Ⅱ','A meal for two under ₹500']];
 function welcome(){const w=el('div','welcome');w.append(el('span','hero-mark','✳'),el('h1','','What are you craving today?'),el('p','','Tell Genie your cravings, budget or dietary needs. I’ll handle the search.'));const grid=el('div','quick-grid');for(const [icon,p] of prompts){const b=el('button','quick');b.append(el('span','',icon),document.createTextNode(p));b.onclick=()=>send('Show me '+p.replace(/^./,c=>c.toLowerCase()));grid.append(b)}w.append(grid);$('messages').replaceChildren(w)}
-welcome();$('newChat').onclick=()=>{if(!busy&&!cartEditing){welcome();show('confirmActions',false);closeDrawers()}};
+welcome();$('newChat').onclick=async()=>{if(busy||cartEditing||voiceBusy||!token)return;closeDrawers();if(await send('start new chat')){activeSelection=null;welcome();invalidatePreview();}};
 function closeDrawers(){
   $('sidebar').classList.remove('drawer-open');$('cartPanel').classList.remove('drawer-open');
   $('mobileMenu').setAttribute('aria-expanded','false');$('mobileCart').setAttribute('aria-expanded','false');show('drawerBackdrop',false);
@@ -128,7 +138,7 @@ function modal(title){closeDrawers();$('modalTitle').textContent=title;$('modalB
 $('closeModal').onclick=()=>$('modal').close();
 $('ordersBtn').onclick=async()=>{const b=modal('Order history');try{const orders=await api('/api/orders');if(!orders.length)b.append(el('p','muted','No orders yet.'));orders.forEach(o=>{const r=el('div','history-row'),left=el('div');left.append(el('strong','',o.order_id),el('div','muted',label(o.status)+' · '+money(o.total)));const bt=el('button','outline','Track');bt.onclick=()=>{$('modal').close();track(o.order_id)};r.append(left,bt);b.append(r)})}catch(e){b.append(el('p','error',e.message))}};
 $('mcpBtn').onclick=()=>{const b=modal('Connect your AI assistant');b.append(el('p','muted','Use a remote Streamable HTTP MCP client with this endpoint and Authorization header. Your token is private.'));const pre=el('pre','',location.origin+'/mcp');b.append(pre);const cp=el('button','outline','Copy bearer token');cp.onclick=async()=>{try{await navigator.clipboard.writeText(token);toast('Private token copied')}catch{toast('Clipboard unavailable')}};b.append(cp,el('p','muted','Set Authorization: Bearer YOUR_TOKEN in MCP Inspector or a compatible client. Token expires in 14 days.'))};
-$('profileBtn').onclick=()=>{if(!profile){$('authScreen').scrollIntoView();return}const b=modal('Food profile'),form=el('form');const fields=$('prefs').cloneNode(true);fields.removeAttribute('id');fields.querySelector('#locationBtn').remove();fields.querySelector('#locationNote').remove();form.append(fields);const save=el('button','primary','Save preferences');save.type='submit';form.append(save);b.append(form);populate(form,profile);form.onsubmit=async e=>{e.preventDefault();try{profile=await api('/api/profile','PUT',{...profile,...profileFrom(form)});renderProfile();renderCart(await api('/api/cart'));invalidatePreview();$('modal').close();toast('Preferences updated. Review the cart before ordering.')}catch(e){toast(e.message)}}};
+$('profileBtn').onclick=()=>{if(!profile){$('authScreen').scrollIntoView();return}const b=modal('Food profile'),form=el('form');const fields=$('prefs').cloneNode(true);fields.removeAttribute('id');fields.querySelector('#locationBtn').remove();fields.querySelector('#locationNote').remove();form.append(fields);const save=el('button','primary','Save preferences');save.type='submit';form.append(save);b.append(form);populate(form,profile);form.onsubmit=async e=>{e.preventDefault();try{const next=profileFrom(form);delete next.lat;delete next.lng;const changed=next.city!==profile.city||next.address!==profile.address;profile=await api('/api/profile','PUT',{...profile,...next,...(changed?{lat:null,lng:null}:{})});renderProfile();renderCart(await api('/api/cart'));invalidatePreview();$('modal').close();toast('Preferences updated. Review the cart before ordering.')}catch(e){toast(e.message)}}};
 function setVoiceStatus(text,active=false){$('voiceStatus').textContent=text;$('voiceStatus').classList.toggle('recording',active)}
 function insertTranscript(text){
   const input=$('message');input.value=(input.value?input.value.trim()+' ':'')+text.trim();

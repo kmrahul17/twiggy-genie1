@@ -5,7 +5,7 @@ from fastapi import FastAPI, Depends, HTTPException, Header, Request
 from fastapi.responses import FileResponse, StreamingResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from .core import ROOT, Profile, RESTAURANTS, DISHES, ALLERGENS, CITIES
+from .core import ROOT, Profile, RESTAURANTS, DISHES, ALLERGENS, CITIES, Diet
 from .mcp_server import store,mcp,mcp_app
 @asynccontextmanager
 async def lifespan(app):
@@ -67,7 +67,7 @@ async def voice_synthesize(body:Speak,a=Depends(auth)):
 @app.get("/api/catalog")
 def catalog():return {"cities":list(CITIES),"allergens":sorted(ALLERGENS)}
 @app.get("/api/restaurants")
-def restaurants(query:str="",cuisine:str|None=None,max_price:int|None=None,min_rating:float|None=None,max_eta_minutes:int|None=None,diet:str|None=None,sort_by:Literal["rating","price","eta"]="rating",a=Depends(auth)):
+def restaurants(query:str="",cuisine:str|None=None,max_price:int|None=None,min_rating:float|None=None,max_eta_minutes:int|None=None,diet:Diet|None=None,sort_by:Literal["rating","price","eta"]="rating",a=Depends(auth)):
     return store.search(a[0],query=query,cuisine=cuisine,max_price=max_price,min_rating=min_rating,max_eta_minutes=max_eta_minutes,diet=diet,sort_by=sort_by)
 @app.get("/api/restaurants/{rid}/menu")
 def menu(rid:str,a=Depends(auth)):return store.menu(a[0],rid)
@@ -85,7 +85,7 @@ class CartAction(BaseModel):
     allow_over_budget:bool=False
 @app.post("/api/cart")
 def update_cart(body:CartAction,a=Depends(auth)):
-    if body.operation not in {"add","set","remove","clear","replace"}:raise HTTPException(422,"Invalid operation")
+    if body.operation not in {"add","set","remove","clear","replace","start_new"}:raise HTTPException(422,"Invalid operation")
     return store.add(a[0],**body.model_dump())
 class Checkout(BaseModel):
     confirmation_id:str

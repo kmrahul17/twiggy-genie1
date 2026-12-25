@@ -25,7 +25,7 @@ def explicit_allergens(text):
         key=re.sub(r"[ _-]+"," ",word.lower())
         if key in {"nut","nuts"}:result.update(("peanut","tree_nut"))
         else:result.add(ALIASES.get(key,key.replace(" ","_")))
-    lead=rf"\b(?:no|without|allergic to|allergy to|avoid|exclude|free of)\s+(?:(?:any|both|all|added)\s+)*({ALLERGEN_PATTERN})(?![a-z0-9])"
+    lead=rf"\b(?:no|without|allergic to|allergy to|avoid|exclude|free of|cannot eat|can.t eat|can not eat|intolerant to)\s+(?:(?:any|both|all|added)\s+)*({ALLERGEN_PATTERN})(?![a-z0-9])"
     for m in re.finditer(lead,text):
         add(m[1]);tail=text[m.end():]
         while True:
@@ -45,6 +45,25 @@ def unsupported_allergy(text):
         for segment in re.split(r",\s*|\s+(?:and|or)\s+",tail)[1:]:
             if re.fullmatch(r"[a-z][a-z -]{0,30}",segment.strip()) and not re.match(rf"{ALLERGEN_PATTERN}(?![a-z0-9])",segment.strip()) and not re.match(r"(?:i |please |but |want |need |would |can |could |order |get |show |find |make |avoid |no )",segment.strip()):
                 return True
+    for m in re.finditer(r"\b(?:i have (?:an? )?|my )([a-z][a-z _-]{0,35}?)\s+(?:allergy|intolerance)\b",text):
+        if not re.fullmatch(ALLERGEN_PATTERN,re.sub(r"^(?:severe|serious|mild)\s+","",m[1].strip())):return True
+    # Avoid treating conversational negations as ingredients. Unknown named
+    # exclusions (e.g. sesame) are not verifiable with the seven catalog labels.
+    non_ingredients={"meat","nonveg","non-veg","spice","spices","spicy","thanks","thank","more","less","need","problem","order","checkout","way","preference","preferences","allergy","allergies","restrictions","worries","not","please","i","under","within","arriving","something","vegetarian","veg","jain","light","mild"}
+    for m in re.finditer(r"\b(?:no|without|avoid|exclude|cannot eat|can.t eat|can not eat|intolerant to)\s+(?:(?:any|added|all|both)\s+)*([a-z][a-z_-]*)",text):
+        tail=text[m.start(1):]
+        known=re.match(rf"{ALLERGEN_PATTERN}(?![a-z0-9])",tail)
+        if not known and m[1] not in non_ingredients:return True
+        if known:
+            tail=tail[known.end():]
+            while (more:=re.match(r"\s*(?:,\s*(?:(?:and|or)\s+)?|\band\s+|\bor\s+|/\s*)([a-z][a-z_-]*)",tail)):
+                next_tail=tail[more.start(1):]
+                known=re.match(rf"{ALLERGEN_PATTERN}(?![a-z0-9])",next_tail)
+                if known:tail=next_tail[known.end():];continue
+                if more[1] not in non_ingredients and re.match(r"^[a-z][a-z_-]*(?:\s+please)?(?:[,.!?;/]|$)",next_tail):return True
+                break
+    for m in re.finditer(r"\b([a-z][a-z_-]*)[ -]+(?:free|allergy)\b",text):
+        if m[1] not in {"gluten","allergy","no","free"} and not re.fullmatch(ALLERGEN_PATTERN,m[1]):return True
     return False
 
 def requested_dish(text):
@@ -52,7 +71,7 @@ def requested_dish(text):
     for name in BASE_NAMES:
         if re.search(r"\b"+re.escape(normalized(name))+r"s?\b",text):
             return name
-    for q in ("chicken biryani","paneer biryani","prawn curry","egg fried rice","biryani","dosa","paneer","rice","pizza","noodles","salad","khichdi","chicken","prawn","paratha","soup"):
+    for q in ("chicken biryani","paneer biryani","prawn curry","egg fried rice","biryani","dosa","idli","paneer","rice","pizza","noodles","salad","khichdi","chicken","prawn","paratha","soup"):
         if re.search(r"\b"+re.escape(q)+r"s?\b",text):return q
     return ""
 
@@ -73,6 +92,7 @@ def fallback_plan(message,state):
         plan.update(action="select_dish",dish_id=rec["dish_ids"][idx] if idx<len(rec["dish_ids"]) else "",selection_id=rec["id"]);return plan
     if re.fullmatch(r"(yes|y|yes please|confirm|confirm order|place it|haan|ha|sure|go ahead|proceed|confirm again|yes confirm|yes place order)[.! ]*",s):plan["action"]="confirm";return plan
     if re.fullmatch(r"(no|no thanks|not now|don't order|cancel checkout|nahi)[.! ]*",s):plan["action"]="decline";return plan
+    if text in {"start new chat","new chat"}:plan["action"]="new_chat";return plan
     if text in {"add it","add one","add to cart","add to existing cart","add to my cart","add to existing","start a new cart","start new cart","new cart","replace cart"}:plan["action"]="resolve_cart";return plan
     if text in {"preview", "preview cart", "preview my cart", "checkout", "review cart", "review my cart", "show cart", "show my cart"}:plan["action"]="preview";return plan
     if unsupported_allergy(s):
@@ -85,6 +105,8 @@ def fallback_plan(message,state):
     if text in {"reorder","reorder my usual","order my usual again","order that again"}:plan["action"]="reorder";return plan
     if "usual" in text or "again" in text and "order" in text:plan["action"]="usual";return plan
     if text in {"hi","hello","hey","something nice","something good","food","order food","i am hungry","im hungry","hungry","kuch accha","kuch acha","anything","something"}:plan["action"]="clarify";return plan
+    if re.search(r"\b(?:make it|make that|change quantity to|quantity|set it to|for|order)\s+(?:-\s*\d+|\d+\.\d+)\b",s):
+        plan["action"]="invalid_quantity";return plan
     if re.search(r"\b(?:make it|make that|change quantity to|quantity|set it to)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b",s):
         m=re.search(r"\b(?:make it|make that|change quantity to|quantity|set it to)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b",s)
         count=number(m[1])
@@ -92,15 +114,23 @@ def fallback_plan(message,state):
         plan.update(action="quantity",quantity=count)
     if "swap" in text or "replace" in text or "instead" in text:plan["action"]="swap"
     if re.search(r"\b(remove|delete)\b",s):plan["action"]="remove"
-    if re.search(r"\b(?:under|below|within|up to|max(?:imum)?|budget(?: of| is)?|less than)\s*(?:₹|rs\.?\s*)?(\d[\d,]*)",s):
-        plan["max_total"]=int(re.search(r"\b(?:under|below|within|up to|max(?:imum)?|budget(?: of| is)?|less than)\s*(?:₹|rs\.?\s*)?(\d[\d,]*)",s)[1].replace(",",""))
-    tm=re.search(r"(\d+)\s*(?:minutes|mins|min)\b",s)
-    if tm:plan["max_eta_minutes"]=int(tm[1])
-    if "less spicy" in text or "not spicy" in text or "mild" in text or "light" in text:plan["max_spice"]=2
+    # Time and money use similar prepositions. Match the unit before assigning a limit.
+    if re.search(r"\b(?:under|below|within|up to|budget(?: of| is)?|less than)\s*(?:₹|rs\.?\s*)?-\s*\d",s):
+        plan["action"]="invalid_limit";return plan
+    budgets=[]
+    for m in re.finditer(r"\b(?:under|below|within|up to|max(?:imum)?|budget(?: of| is)?|less than|no more than|at most)\s*(?:₹|rs\.?\s*)?(\d[\d,]*)(?![\d,])",s):
+        if re.match(r"\s*(?:minutes?|mins?|hours?|hrs?)\b",s[m.end():]):continue
+        budgets.append(int(m[1].replace(",","")))
+    if budgets:plan["max_total"]=min(budgets)
+    if re.search(r"\b\d+\.\d+\s*(?:minutes?|mins?|hours?|hrs?)\b",s):
+        plan.update(action="invalid_limit",max_total=None);return plan
+    tm=re.search(r"(\d+)\s*(?:minutes?|mins?|hours?|hrs?)\b",s)
+    if tm:plan["max_eta_minutes"]=int(tm[1])*(60 if re.match(r"\s*(?:hours?|hrs?)",s[tm.end(1):]) else 1)
+    if "less spicy" in text or "not spicy" in text or "mild" in text or "light" in text or "no spicy" in text or "no spice" in text:plan["max_spice"]=2
     elif "spicy" in text or "teekha" in text:plan["min_spice"]=3
     if "jain" in text:plan["diet"]="jain"
     elif "eggetarian" in text:plan["diet"]="eggetarian"
-    elif re.search(r"\bvegetarian\b|\bveg\b",s) and not re.search(r"\bnon[ -]?veg",s):plan["diet"]="veg"
+    elif re.search(r"\b(?:no|without) (?:meat|non[ -]?veg)\b",s) or (re.search(r"\bvegetarian\b|\bveg\b",s) and not re.search(r"\bnon[ -]?veg",s)):plan["diet"]="veg"
     plan["exclude_allergens"]=explicit_allergens(s)
     for c in CUISINES:
         if normalized(c) in text and c not in {"Biryani","Desserts"}:plan["cuisine"]=c;break
@@ -133,6 +163,14 @@ def fallback_plan(message,state):
     if not plan["restaurant_id"] and re.search(r"\b(?:order|get|food)\s+from\s+([a-z].*?\s+\d+)\b",s):
         plan["unmatched_restaurant"]=re.search(r"\b(?:order|get|food)\s+from\s+([a-z].*?\s+\d+)\b",s)[1]
     if plan["max_total"] is not None and plan["max_total"]<1 or plan["max_eta_minutes"] is not None and plan["max_eta_minutes"]<1:plan["action"]="invalid_limit"
+    requested_city=next((city for city in CITIES if re.search(r"\b(?:in|to|near)\s+"+re.escape(city.lower())+r"\b",s)),None)
+    if requested_city:plan["requested_city"]=requested_city
+    if plan["action"]=="search" and not plan.get("query") and not plan.get("restaurant_id") and not plan.get("unmatched_restaurant"):
+        if not any(plan.get(k) is not None for k in ("cuisine","max_total","max_eta_minutes","min_spice","max_spice","diet")) and not plan["exclude_allergens"]:
+            plan["action"]="clarify"
+    if plan["action"]=="search" and (plan["exclude_allergens"] or plan["diet"]) and not (plan["query"] or plan["cuisine"] or plan["restaurant_id"] or plan.get("unmatched_restaurant")):
+        if not re.search(r"\b(?:order|get|want|need|show|find|recommend|suggest|meal|food|lunch|dinner|breakfast|snack|something|khana)\b",s):
+            plan["action"]="restrict_only"
     plan["browse"]=plan["action"]=="search" and bool(re.match(r"^(?:show me|find me|recommend|suggest|browse|what are my options)\b",s))
     return plan
 def merge_semantic(plan,parsed,message):
@@ -149,6 +187,8 @@ def merge_semantic(plan,parsed,message):
         if known and re.search(r"\b"+re.escape(normalized(known))+r"\b",normalized(message)):plan["cuisine"]=known
     for k in ("max_total","max_eta_minutes","max_spice","min_spice"):
         value=parsed.get(k)
+        if k=="max_total" and not re.search(r"₹|\brs\b|\brupees?\b|\bbudget\b|\b(?:under|below|less than|at most|no more than)\s+(?:[a-z]+\s+){0,3}(?:\d+|hundred|thousand)\b(?!\s*(?:minutes?|mins?|hours?|hrs?)\b)",message,re.I):continue
+        if k=="max_eta_minutes" and not re.search(r"\b(?:minutes?|mins?|hours?|hrs?)\b",message,re.I):continue
         if type(value) is int and (1<=value<=100000 if k=="max_total" else 1<=value<=1440 if k=="max_eta_minutes" else 0<=value<=5) and plan.get(k) is None:
             plan[k]=value
     return plan
@@ -193,10 +233,19 @@ async def execute(client,uid,msg):
         diets=[x for x in (left.get("diet"),right.get("diet")) if x]
         result["diet"]=min(diets,key=["jain","veg","eggetarian","nonveg"].index) if diets else None
         return result
-    if action in {"search","quantity","swap","remove"} and hold:
-        plan.update(combine_constraints(hold,plan))
-    if state.get("unverified_allergy") and action in {"search","quantity","swap","reorder","preview","select_dish","resolve_cart"}:
-        action="unsupported_allergy"
+    policy=store.cart(uid)["policy"]
+    saved={**policy,"exclude_allergens":policy.get("allergens",[])}
+    if action in {"search","quantity","swap","remove","restrict_only"}:
+        plan.update(combine_constraints(combine_constraints(saved,hold),plan))
+
+    if plan.get("requested_city") and plan["requested_city"]!=p["city"]:action="wrong_city"
+    if action in {"search","quantity","swap","remove","restrict_only"}:
+        store.restrict_draft(uid,allow_empty=action=="restrict_only",**{k:plan[k] for k in ("max_total","exclude_allergens","diet","max_eta_minutes")})
+    if action=="unsupported_allergy" or (action=="language_clarification" and re.search(r"\b(?:bina|nahi|nahin|mat)\b",msg.lower())):
+        store.restrict_draft(uid,unverified_allergy=True)
+    if (state.get("unverified_allergy") or store.cart(uid)["policy"].get("unverified_allergy")) and action in {"search","quantity","swap","reorder","preview","select_dish","resolve_cart"}:
+        # An explicit clear is necessary to abandon an unverified allergy.
+        action="unsupported_allergy" if action!="preview" else "preview"
     async def prepare():
         nonlocal preview,outcome
         held=state.get("constraint_hold")
@@ -207,7 +256,9 @@ async def execute(client,uid,msg):
                 outcome="refusal"
                 return "Your existing draft does not meet your last requested restrictions. Change or clear the draft before reviewing again."
         preview=await client.call("preview_order")
-        if not preview.get("ok"):return preview.get("message","Unable to preview the cart.")
+        if not preview.get("ok"):
+            outcome="refusal"
+            return preview.get("message","Unable to preview the cart.")
         state["pending"]=preview["confirmation_id"];state["extra"]=bool(preview.get("additional_confirmation_required"));state["stage"]=0
         outcome="preview"
         return (f'Your cart is ready: ₹{preview["total"]}, estimated {preview["eta_minutes"]} minutes. '+
@@ -285,10 +336,15 @@ async def execute(client,uid,msg):
         if not choice:reply="Which dish should I add or replace?";outcome="clarification"
         else:
             if "new cart" in normalized(msg) or normalized(msg)=="replace cart":
-                await client.call("add_to_cart",dish_id=choice["dish_id"],operation="clear")
+                choice["operation"]="start_new"
             out=await client.call("add_to_cart",**choice)
             if out.get("ok"):reply=await prepare()
             else:reply=out.get("message","Could not update cart");outcome="refusal"
+    elif action=="new_chat":
+        for k in ("pending","extra","stage","recommendations","cart_choice"):state.pop(k,None)
+        reply="Started a new conversation. Your existing cart and safety restrictions are preserved.";outcome="response"
+    elif action=="wrong_city":
+        reply=f'Your delivery profile is set to {p["city"]}. Change your city in Profile before ordering in {plan["requested_city"]}.';outcome="clarification"
     elif action=="preview":reply=await prepare()
     elif action=="confirm":
         if not state.get("pending"):
@@ -309,6 +365,14 @@ async def execute(client,uid,msg):
             order=await client.call("track_order" if action=="track" else "cancel_order",order_id=oid)
             reply=f'Order {oid}: {order["status"].replace("_"," ").title()}.' if order.get("ok") else order.get("message","Order not found")
             outcome="tracking"
+    elif action=="restrict_only":
+        draft=await client.call("view_cart")
+        if draft.get("blocked"):
+            reply="I’ve applied that restriction. Your current draft conflicts with it; would you like to swap the item or clear the cart?"
+            outcome="refusal"
+        else:
+            reply="I’ve noted that restriction for this draft. What would you like to eat?"
+            outcome="clarification"
     elif action=="unsupported_allergy":
         state["unverified_allergy"]=True
         reply="I can't verify that allergy using this catalogue's seven allergen labels. I won't add or order anything based on an unverified allergy. Please check with the restaurant. Clear the draft to start a different request.";outcome="refusal"
@@ -438,7 +502,7 @@ async def execute(client,uid,msg):
     voice_reply_id=secrets.token_hex(8)
     state["voice_replies"]=[*state.get("voice_replies",[]),{"id":voice_reply_id,"text":reply}][-6:]
     store.set_state(uid,state)
-    return {"type":"result","voice_reply_id":voice_reply_id,"reply":reply,"outcome":outcome,"cards":cards,"selection":{k:selection[k] for k in ("id","version","draft_id")} if selection else None,"preview":{k:v for k,v in preview.items() if k!="confirmation_id"} if preview and preview.get("ok") else None,"order":order,"cart":store.cart(uid),"meta":meta,"trace":client.trace}
+    return {"type":"result","voice_reply_id":voice_reply_id,"reply":reply,"outcome":outcome,"cards":cards,"selection":{k:selection[k] for k in ("id","version","draft_id","quantity")} if selection else None,"preview":{k:v for k,v in preview.items() if k!="confirmation_id"} if preview and preview.get("ok") else None,"order":order,"cart":store.cart(uid),"meta":meta,"trace":client.trace}
 async def run_agent(app,uid,token,message):
     async with LOCKS[uid]:
         start=time.perf_counter()

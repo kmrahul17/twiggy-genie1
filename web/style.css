@@ -186,3 +186,18 @@ dialog{width:min(94vw,520px);border:1px solid var(--line);border-radius:18px;pad
 .listen-reply:hover{background:var(--peach);border-color:#efc2a1}
 
 .reply-audio{display:block;width:min(100%,320px);height:36px;margin:8px 0}
+
+/* Compact checkout cues: actual cart validation, not a decorative safety badge. */
+.cart-totals>.budget-meter:not(#budgetWarning){padding:12px 0 4px;display:grid;gap:7px}
+.budget-meter>div{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted)}
+.budget-meter progress{appearance:none;width:100%;height:6px;border:0;border-radius:999px;overflow:hidden;background:#eae5dc}
+.budget-meter progress::-webkit-progress-bar{background:#eae5dc;border-radius:999px}
+.budget-meter progress::-webkit-progress-value{background:#bd7548;border-radius:999px}
+.budget-meter progress::-moz-progress-bar{background:#bd7548;border-radius:999px}
+.budget-meter progress.over-budget::-webkit-progress-value{background:#a85a24}
+.budget-meter progress.over-budget::-moz-progress-bar{background:#a85a24}
+.clear-draft{width:100%;font-size:12px;margin-top:3px;color:var(--muted)}
+.safety-card.blocked{background:#fff2e5;border-color:#efc9a8}
+.safety-card.blocked .safety-icon{background:#f8d9bc;color:#8a4319}
+.safety-card.blocked strong,.safety-card.blocked p{color:#8a4319}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}

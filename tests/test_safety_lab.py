@@ -59,3 +59,25 @@ class SemanticEnrichment(unittest.TestCase):
         self.assertIsNone(plan["max_eta_minutes"])
         self.assertIsNone(plan["min_spice"])
         self.assertEqual(plan["max_spice"],2)
+
+    def test_new_constraint_parser_regressions(self):
+        from app.agent import fallback_plan, merge_semantic
+        cases={
+          "food within 30 minutes":("search",None,30),
+          "food within 30 minutes under 300":("search",300,30),
+          "food under 300 within an hour":("search",300,None),
+          "I have a sesame allergy":("unsupported_allergy",None,None),
+          "order dosa no sesame":("unsupported_allergy",None,None),
+          "order dosa no dairy and sesame":("unsupported_allergy",None,None),
+          "order dosa no dairy, I am vegetarian":("search",None,None),
+          "order 2.5 dosas":("invalid_quantity",None,None),
+          "food within 0.5 hours":("invalid_limit",None,None),
+        }
+        for msg,want in cases.items():
+            with self.subTest(msg=msg):
+                plan=fallback_plan(msg,{})
+                self.assertEqual((plan["action"],plan["max_total"],plan["max_eta_minutes"]),want)
+        self.assertEqual(fallback_plan("order dosa without cashews",{})["exclude_allergens"],["tree_nut"])
+        plan=fallback_plan("food within 30 minutes",{})
+        merge_semantic(plan,{"max_total":30},"food within 30 minutes")
+        self.assertIsNone(plan["max_total"])

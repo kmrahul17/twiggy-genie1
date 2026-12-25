@@ -269,4 +269,75 @@ class Security(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.chat(t,"yes"))["outcome"],"clarification")
         self.assertEqual((await self.chat(t,"preview cart"))["outcome"],"preview")
         self.assertEqual((await self.chat(t,"yes"))["outcome"],"placed")
+    async def test_time_budget_and_invalid_numbers(self):
+        t=await self.token(allergens=[],budget=500)
+        r=await self.chat(t,"show me food arriving within 30 minutes")
+        self.assertEqual(r["outcome"],"recommendations",r["reply"])
+        self.assertTrue(r["cards"])
+        self.assertTrue(all(x["eta_minutes"]<=30 for x in r["cards"]))
+        r=await self.chat(t,"food within 30 minutes under 300")
+        self.assertEqual(r["outcome"],"preview",r["reply"])
+        self.assertLessEqual(r["cart"]["total"],300)
+        self.assertLessEqual(r["cart"]["eta_minutes"],30)
+        for msg in ["make it -2","order 2.5 dosas","order food under -300","order food in Mumbai"]:
+            before=(await self.tool(t,"view_cart"))["items"]
+            r=await self.chat(t,msg)
+            self.assertEqual(r["outcome"],"clarification",(msg,r["reply"]))
+            self.assertEqual([(x["id"],x["quantity"]) for x in r["cart"]["items"]],[(x["id"],x["quantity"]) for x in before])
+
+    async def test_cross_channel_restrictions(self):
+        t=await self.token(allergens=[],budget=3000)
+        r=await self.chat(t,"order chilli paneer")
+        self.assertEqual(r["outcome"],"preview")
+        self.assertTrue(any("dairy" in x["allergens"] for x in r["cart"]["items"]))
+        prev=await self.tool(t,"preview_order")
+        r=await self.chat(t,"show me dairy-free food")
+        self.assertTrue(r["cart"]["blocked"],r)
+        self.assertFalse((await self.tool(t,"preview_order"))["ok"])
+        self.assertFalse((await self.tool(t,"place_order",confirmation_id=prev["confirmation_id"]))["ok"])
+        r=await self.chat(t,"swap it for idli sambar")
+        self.assertEqual(r["outcome"],"preview",r["reply"])
+        self.assertFalse(r["cart"]["blocked"])
+        self.assertTrue(all("dairy" not in x["allergens"] for x in r["cart"]["items"]))
+
+    async def test_unknown_allergy_and_aliases_across_channels(self):
+        t=await self.token(allergens=[],budget=1000)
+        r=await self.chat(t,"I have a sesame allergy")
+        self.assertEqual(r["outcome"],"refusal")
+        d=(await self.tool(t,"search_restaurants",max_price=300))["dishes"][0]
+        self.assertFalse((await self.tool(t,"add_to_cart",dish_id=d["id"]))["ok"])
+        self.assertTrue((await self.tool(t,"add_to_cart",dish_id=d["id"],operation="clear"))["ok"])
+        r=await self.chat(t,"show me food without nuts")
+        self.assertEqual(r["outcome"],"recommendations")
+        self.assertTrue(r["cards"])
+        self.assertTrue(all(not {"peanut","tree_nut"}.intersection(d["allergens"]) for d in r["cards"]))
+        matches=await self.tool(t,"search_restaurants",exclude_allergens=["nuts"],limit=50)
+        self.assertTrue(all(not {"peanut","tree_nut"}.intersection(d["allergens"]) for d in matches["dishes"]))
+        self.assertEqual((await self.tool(t,"search_restaurants",exclude_allergens=["sesame"]))["code"],"UNKNOWN_ALLERGEN")
+
+    async def test_standalone_allergy_before_order(self):
+        t=await self.token(allergens=[],budget=800)
+        r=await self.chat(t,"I am allergic to peanuts")
+        self.assertEqual(r["outcome"],"clarification")
+        self.assertFalse(r["cart"]["items"])
+        r=await self.chat(t,"show me something spicy")
+        self.assertTrue(r["cards"])
+        self.assertTrue(all("peanut" not in d["allergens"] for d in r["cards"]))
+        r=await self.chat(t,"first one")
+        self.assertEqual(r["outcome"],"preview")
+        self.assertTrue(all("peanut" not in d["allergens"] for d in r["cart"]["items"]))
+
+    async def test_atomic_new_draft_and_conversation_reset(self):
+        t=await self.token(allergens=[],budget=1500)
+        r=await self.chat(t,"order chilli paneer")
+        self.assertEqual(r["outcome"],"preview")
+        before=r["cart"]["items"]
+        invalid=await self.tool(t,"add_to_cart",dish_id="D9999",operation="start_new")
+        self.assertFalse(invalid["ok"])
+        self.assertEqual([(x["id"],x["quantity"]) for x in (await self.tool(t,"view_cart"))["items"]],[(x["id"],x["quantity"]) for x in before])
+        r=await self.chat(t,"start new chat")
+        self.assertEqual(r["cart"]["items"],before)
+        self.assertEqual((await self.chat(t,"yes"))["outcome"],"clarification")
+        self.assertEqual((await self.chat(t,"review cart"))["outcome"],"preview")
+
 if __name__=="__main__":unittest.main(verbosity=2)

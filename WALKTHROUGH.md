@@ -51,3 +51,14 @@ Run the separate multi-turn regression from Safety Lab. Before the fix, “order
 ## Voice / Hinglish bonus demo
 
 With the private Sarvam key configured, click the mic, speak “Mujhe 300 rupaye ke andar teekha veg khana chahiye bina moongfali,” stop recording, review the translated text, then explicitly send. Inspect the same MCP trace and cart preview, and click Listen for the English spoken reply. No order occurs until the normal confirmation. The voice routes only transcribe or synthesize; they never invoke commerce directly. If Sarvam is unavailable, use text (or configured browser fallback). Explain the per-user ownership check, bounded audio, quotas, and why we keep model credentials server-side.
+
+
+## New adversarial demo: cross-channel restriction
+
+1. Create a veg demo profile with no saved allergies and request "order chilli paneer".
+2. Ask "show me dairy-free food". The previous paneer draft is now blocked and the previous confirmation version is invalidated.
+3. Explain that a direct MCP `preview_order` also refuses the conflicting draft, because protection is in Store rather than the prompt.
+4. Ask "swap it for idli sambar". The agent revalidates through the same MCP tools and gives a fresh preview if eligible; explicitly confirm only when ready.
+5. Try "show me food within 30 minutes" (ETA only, not ₹30), "I have a sesame allergy" (unverified allergy refusal), and "make it -2" (invalid quantity).
+
+Latest deterministic local evidence: 28 automated tests, 34/40 strict intents with zero violations, 6/6 user-approved unavailable-catalog recovery, and 10/10 development regressions. Do not claim the new UI or Groq behavior has been tested live until the new build is deployed and checked.
