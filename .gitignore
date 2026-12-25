@@ -4,3 +4,7 @@ __pycache__/
 *.sqlite*
 .venv/
 node_modules/
+
+.env.local
+.env.*
+!.env.example

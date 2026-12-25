@@ -5,6 +5,7 @@ from pathlib import Path
 from threading import RLock
 from typing import Literal
 from pydantic import BaseModel, Field, field_validator
+from .database import PostgresDB
 
 ROOT = Path(__file__).resolve().parents[1]
 CITIES = {"Bengaluru": (12.9716,77.5946), "Mumbai": (19.076,72.8777), "Delhi": (28.6139,77.209), "Hyderabad": (17.385,78.4867), "Pune": (18.5204,73.8567), "Chennai": (13.0827,80.2707)}
@@ -88,13 +89,15 @@ def password_hash(password,salt=None):
     digest=hashlib.pbkdf2_hmac("sha256",password.encode(),bytes.fromhex(salt),310000).hex()
     return f"{salt}:{digest}"
 class Store:
-    def __init__(self,path=None):
+    def __init__(self,path=None,*,database_url=None):
         self.lock=RLock()
-        self.db=sqlite3.connect(path or os.environ.get("TWIGGY_DB",str(ROOT/"twiggy.sqlite3")),check_same_thread=False)
-        self.db.row_factory=sqlite3.Row
-        self.db.execute("PRAGMA foreign_keys=ON")
-        self.db.execute("PRAGMA journal_mode=WAL")
-        self.db.executescript("""
+        # Explicit SQLite paths (including Safety Lab) always stay isolated.
+        # TWIGGY_DB also wins over the deployment URL for local evals/tests.
+        url=database_url if path is None else None
+        if path is None and database_url is None and not os.environ.get("TWIGGY_DB"):
+            url=os.environ.get("DATABASE_URL")
+        self.backend="postgresql" if url else "sqlite"
+        schema="""
         CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE,password TEXT,profile TEXT NOT NULL,created REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS tokens(hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),expires REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS carts(user_id TEXT PRIMARY KEY REFERENCES users(id),items TEXT NOT NULL,version INT NOT NULL,policy TEXT NOT NULL);
@@ -102,11 +105,24 @@ class Store:
         CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),items TEXT NOT NULL,total INT NOT NULL,created REAL NOT NULL,eta INT NOT NULL,cancelled INT DEFAULT 0,address TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS orders_by_user ON orders(user_id,created);
         CREATE TABLE IF NOT EXISTS conversations(user_id TEXT PRIMARY KEY REFERENCES users(id),state TEXT NOT NULL);
-        """)
+        """
+        if url:
+            self.db=PostgresDB(url)
+            # PostgreSQL REAL is float32, too imprecise for epoch timestamps.
+            with self.transaction() as db:
+                for statement in schema.replace(" REAL ", " DOUBLE PRECISION ").split(";"):
+                    if statement.strip():db.execute(statement.strip())
+        else:
+            self.db=sqlite3.connect(path or os.environ.get("TWIGGY_DB",str(ROOT/"twiggy.sqlite3")),check_same_thread=False)
+            self.db.row_factory=sqlite3.Row
+            self.db.execute("PRAGMA foreign_keys=ON")
+            self.db.execute("PRAGMA journal_mode=WAL")
+            self.db.executescript(schema)
     @contextmanager
     def transaction(self):
         with self.lock:
-            self.db.execute("BEGIN IMMEDIATE")
+            if self.backend=="postgresql":self.db.begin()
+            else:self.db.execute("BEGIN IMMEDIATE")
             try: yield self.db
             except BaseException: self.db.rollback();raise
             else: self.db.commit()
@@ -128,7 +144,7 @@ class Store:
         with self.lock: row=self.db.execute("SELECT user_id,expires FROM tokens WHERE hash=? AND expires>?",(token_hash(token),time.time())).fetchone()
         return (row["user_id"],int(row["expires"])) if row else None
     def profile(self,uid):
-        with self.lock: return json.loads(self.db.execute("SELECT profile FROM users WHERE id=?",(uid,)).fetchone()[0])
+        with self.lock: return json.loads(self.db.execute("SELECT profile FROM users WHERE id=?",(uid,)).fetchone()["profile"])
     def set_profile(self,uid,p):
         with self.transaction() as db:
             db.execute("UPDATE users SET profile=? WHERE id=?",(json.dumps(p.model_dump()),uid))
@@ -139,7 +155,7 @@ class Store:
             db.execute("UPDATE carts SET items=?,version=version+1 WHERE user_id=?",(json.dumps(items),uid))
     def state(self,uid):
         with self.lock: row=self.db.execute("SELECT state FROM conversations WHERE user_id=?",(uid,)).fetchone()
-        return json.loads(row[0]) if row else {}
+        return json.loads(row["state"]) if row else {}
     def set_state(self,uid,state):
         with self.transaction() as db: db.execute("INSERT INTO conversations VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET state=excluded.state",(uid,json.dumps(state)))
     def cart(self,uid):

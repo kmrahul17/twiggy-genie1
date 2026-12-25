@@ -6,6 +6,7 @@ from fastapi.responses import FileResponse, StreamingResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from .core import ROOT, Profile, RESTAURANTS, DISHES, ALLERGENS, CITIES, Diet
+from .database import DuplicateKeyError
 from .mcp_server import store,mcp,mcp_app
 @asynccontextmanager
 async def lifespan(app):
@@ -28,7 +29,7 @@ def auth(authorization:Annotated[str|None,Header()]=None):
     if not identity:raise HTTPException(401,"Invalid or expired token")
     return identity[0],token
 @app.get("/health")
-def health():return {"status":"healthy","restaurants":len(RESTAURANTS),"dishes":len(DISHES),"mcp":"/mcp"}
+def health():return {"status":"healthy","restaurants":len(RESTAURANTS),"dishes":len(DISHES),"mcp":"/mcp","storage":store.backend}
 @app.post("/api/eval/token")
 def eval_token(profile:Profile):return {"token":store.create(profile)}
 @app.post("/api/auth/signup")
@@ -36,7 +37,7 @@ def signup(body:Signup):
     email=body.email.strip().lower()
     if "@" not in email:raise HTTPException(422,"Invalid email")
     try:return {"token":store.create(body.profile,email,body.password)}
-    except sqlite3.IntegrityError:raise HTTPException(409,"Account already exists")
+    except (sqlite3.IntegrityError, DuplicateKeyError):raise HTTPException(409,"Account already exists")
 @app.post("/api/auth/login")
 def login(body:Login):
     token=store.login(body.email.strip().lower(),body.password)

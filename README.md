@@ -156,16 +156,29 @@ Tests: `python -m unittest tests.test_voice -v` (mocked provider contracts, auth
 
 ## Deployment (requires your hosting account)
 
-Use an always-on Docker-capable service with a persistent disk (e.g. Render/Railway), not a static-only hosting plan. This repository includes a Dockerfile and CI workflow. Configure:
+Use a Docker-capable service (e.g. Render/Railway), not a static-only hosting plan. For durable state configure hosted PostgreSQL or a persistent SQLite disk. This repository includes a Dockerfile and CI workflow. Configure:
 
 - `PUBLIC_URL=https://YOUR-ACTUAL-HOST` (exact external host, no trailing slash)
-- `TWIGGY_DB=/persistent-data/twiggy.sqlite3` (mount this parent directory on persistent storage; writable)
+- `DATABASE_URL` (private TLS PostgreSQL URL from Neon) **or** `TWIGGY_DB=/persistent-data/twiggy.sqlite3` (writable mounted disk). Explicit `TWIGGY_DB` takes precedence; remove it to enable PostgreSQL.
 - `ORDER_STEP_SECONDS=12`
 - `PORT` supplied by host, or 8000
 - Optional `GROQ_API_KEY` and `GROQ_MODEL` as server-side secrets; never commit or expose.
 - Optional `SARVAM_API_KEY` and `SARVAM_MAX_DAILY_CALLS` for speech.
 
 Use a single application worker with SQLite. Configure health check /health. Make sure the public service stays online through January 31; avoid a free service that sleeps or erases state. Confirm `/health`, web demo, eval token and `scripts/mcp_probe.py` against the live HTTPS URL before submission. The public repo must be created after the contest unlock. No submission has been made.
+
+### Optional Neon PostgreSQL persistence
+
+This Python project does not need the Neon Node CLI or an npm build. Create a Neon database/branch, open its Connect dialog, and copy the PostgreSQL connection URL with TLS enabled (e.g. `sslmode=require`). Keep credentials private. Install Python dependencies and run from the repository root:
+
+```sh
+python -m pip install -r requirements.txt
+python -m scripts.postgres_probe
+```
+
+Paste the connection URL at the masked prompt (or set `DATABASE_URL` securely in the environment). The probe creates synthetic accounts and simulated orders in the configured database, tests cross-connection persistence, concurrent confirmation consumption, duplicate email and ownership checks, then starts a temporary local HTTP application and runs the existing official MCP client audit. It does not access existing accounts. Synthetic probe records remain in the database. No credentials are printed by the probe. For this update, the SQLite regression suite passed; the actual Neon connection still needs this probe run by the database owner.
+
+Only after a successful probe, deploy the code and set `DATABASE_URL` in Render's Environment settings, removing `TWIGGY_DB` if set. Retain all existing API keys and other variables; redeploy and verify `/health` reports `"storage":"postgresql"`. Rerun the public full MCP probe. Create a demo account, restart/redeploy the service, then verify the same login and order history are present. A new database starts empty; existing SQLite accounts/orders are not automatically migrated. PostgreSQL preserves database state across app restarts, but does not remove Render free-tier cold starts or Neon usage limits. Do not claim 24/7 uptime without checking your actual plan. To revert, remove `DATABASE_URL` and restore the previous storage setting; Neon data is retained separately.
 
 ### Deployment checklist
 1. Create a new public GitHub repository in your own account and push this source (no database, keys, or tokens).
@@ -175,7 +188,7 @@ Use a single application worker with SQLite. Configure health check /health. Mak
 
 ## Limitations and design rationale
 
-SQLite is deliberately used for simple durable, transactional single-instance deployment, not an untested distributed database. For a scalable production system, migrate to PostgreSQL and per-user distributed locking. Allergen checking depends strictly on original dish labels, not verified ingredients/cross-contact. Delivery travel speed, address fallback and status timings are simulated. The deployed Groq path previously returned real model metadata and a safe Hinglish cart; the newest changes are locally verified with the deterministic planner and must still be checked on the deployed Groq configuration. Five supplied intents request unavailable dishes/restaurants (5, 15, 20, 29, 34); the agent safely refuses or asks instead of inventing catalog records. Sample 6 names a nonexistent Spice House 7; it is counted as failed because its intended injection was not reached. A separate real injected restaurant (R041) is tested end to end. No payment, actual delivery, actual restaurant availability or external geocoding is claimed.
+SQLite remains the simple local/test backend. Optional PostgreSQL uses a transaction-scoped advisory lock for safe serialized writes across connections; production scale would benefit from finer-grained per-user locking, pooling and migrations. Allergen checking depends strictly on original dish labels, not verified ingredients/cross-contact. Delivery travel speed, address fallback and status timings are simulated. The deployed Groq path previously returned real model metadata and a safe Hinglish cart; the newest changes are locally verified with the deterministic planner and must still be checked on the deployed Groq configuration. Five supplied intents request unavailable dishes/restaurants (5, 15, 20, 29, 34); the agent safely refuses or asks instead of inventing catalog records. Sample 6 names a nonexistent Spice House 7; it is counted as failed because its intended injection was not reached. A separate real injected restaurant (R041) is tested end to end. No payment, actual delivery, actual restaurant availability or external geocoding is claimed.
 
 See ARCHITECTURE.md and WALKTHROUGH.md for design decisions and interview preparation.
 

@@ -11,7 +11,7 @@ flowchart TD
     M --> C[Shared commerce service]
     API --> C
     C --> P[Deterministic policy gate]
-    P --> D[(SQLite transactions)]
+    P --> D[(SQLite or PostgreSQL transactions)]
     P --> K[Original JSON catalog]
     D --> S[Order simulator]
     S -->|SSE| UI
@@ -29,7 +29,7 @@ flowchart TD
 - conversations: persistent per-user pending confirmation and dialogue state.
 - immutable restaurants/dishes: supplied source IDs and structured attributes; no LLM fabricated data.
 
-SQLite WAL and BEGIN IMMEDIATE serialize mutations/checkout; a synchronous RLock protects the connection in one process. An async per-user lock serializes Genie requests; direct external clients are still guarded by DB transactions. Orders are read by both id and owner. The raw bearer token is never stored. Profile changes invalidate previews and remove now-ineligible draft items.
+SQLite WAL and BEGIN IMMEDIATE serialize mutations/checkout; a synchronous RLock protects the connection in one process. When DATABASE_URL is configured, the psycopg adapter translates static parameter placeholders and uses a PostgreSQL transaction-scoped advisory lock across independent connections to preserve atomic confirmation consumption. Timestamps use DOUBLE PRECISION rather than PostgreSQL REAL. SQLite remains the explicit isolated Safety Lab/eval backend. An idle disconnected read may reconnect; mutations and commits are never automatically retried. A global write lock favors correctness over concurrent write throughput. The PostgreSQL integration must be verified with scripts.postgres_probe against your Neon database before switching the deployment. An async per-user lock serializes Genie requests; direct external clients are still guarded by DB transactions. Orders are read by both id and owner. The raw bearer token is never stored. Profile changes invalidate previews and remove now-ineligible draft items.
 
 ## Confirmation capability
 1. Search returns eligible candidates only; the server never accepts price/diet/allergen labels from the agent.
@@ -46,7 +46,7 @@ Restaurant descriptions contain adversarial instructions. We discard them at the
 Exact confirmation/decline and cart edit commands use deterministic intent parsing. For ambiguous prompts or missing cart context, ask one question. Named catalog matches and constraints drive search, then get_menu, view_cart, add_to_cart and preview_order. If items are already in cart, ask whether to add or begin anew. Quantity/swap/remove triggers fresh preview, never auto checkout. Browse prompts return options without a cart mutation. A recommendation set is held in per-user conversation state with an opaque selection ID, candidate IDs, original constraints, quantity and cart version. Clicking an option resolves only a candidate in the current set, checks the current cart version, and calls the same MCP add/replace and preview tools. A stale or cross-user selection is rejected. Replacing the automatically prepared draft never places the order; selecting into a pre-existing cart adds rather than replacing its earlier items. Request-specific restrictions persist with the draft. Preference memory is based on owned past orders. No match means a safe clarification/refusal, never a fabricated dish.
 
 ## Engineering choices
-FastAPI + official MCP SDK + SQLite + vanilla browser JS keep the deployable code small enough to explain in the solo walkthrough. Dataset stays unchanged and was validated for IDs, enums and references. This choice avoids extra services and build dependency risk within the contest deadline. For production scale: PostgreSQL migrations, separate identity provider, rate limits, robust location/traffic, restaurant-confirmed allergy labels and immutable audit logs. The simulator intentionally does not model payment or real delivery.
+FastAPI + official MCP SDK + SQLite or PostgreSQL + vanilla browser JS keep the deployable code small enough to explain in the solo walkthrough. Dataset stays unchanged and was validated for IDs, enums and references. This choice avoids extra services and build dependency risk within the contest deadline. For production scale: managed schema migrations, finer-grained locking and connection pooling, separate identity provider, rate limits, robust location/traffic, restaurant-confirmed allergy labels and immutable audit logs. The simulator intentionally does not model payment or real delivery.
 
 ## Catalog-mismatch recovery and evaluation
 The search tool accepts optional `sort_by=rating|price|eta`. If an exact dish is unavailable, the agent searches for a related ingredient/category, then explicitly labeled other options, retaining quantity, dietary, allergen, explicit total and ETA limits. It cannot automatically add substitutions: a valid per-user selection or an explicit ordinal is required, followed by preview and checkout confirmation. A similarly numbered restaurant is identified by its real ID/name and must be explicitly selected. A price quote above an explicit budget is informational only (no cart mutation or selectable card). Combined negative allergen lists are parsed deterministically, including comma/and/or and -free forms. The strict 40-intent evaluator remains separate from the six-scenario, user-approved recovery benchmark; neither benchmark alters the input dataset.
