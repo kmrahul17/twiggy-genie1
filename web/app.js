@@ -5,7 +5,7 @@ const show=(id,on)=>$(id).classList.toggle('hidden',!on);
 const money=n=>'₹'+Number(n||0).toLocaleString('en-IN');
 const label=s=>String(s||'').replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase());
 let voiceCfg={enabled:false,max_seconds:25,max_audio_bytes:2097152},voiceBusy=false,recorder=null,micStream=null,recordTimer=null,playing=null,audioUrl=null,speakingButton=null;
-let token=sessionStorage.getItem('twiggy_token'),profile=null,mode='demo',catalog=null,busy=false,cartEditing=false,activeOrder=null,trackingAbort=null,trackingMessage=null,activeSelection=null,coords={},toastTimer;
+let token=sessionStorage.getItem('twiggy_token'),profile=null,mode='demo',catalog=null,busy=false,cartEditing=false,activeOrder=null,trackingAbort=null,trackingMessage=null,trackingState=null,activeSelection=null,coords={},toastTimer;
 function toast(s){$('toast').textContent=s;show('toast',true);clearTimeout(toastTimer);toastTimer=setTimeout(()=>show('toast',false),4000)}
 async function api(path,method='GET',body){const r=await fetch(path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});const d=await r.json();if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'Please check your inputs.');return d}
 async function stream(path,body,onEvent,signal){const r=await fetch(path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),signal});if(!r.ok)throw Error('Request failed ('+r.status+')');const reader=r.body.getReader(),decoder=new TextDecoder();let buf='';while(true){const {value,done}=await reader.read();if(done)break;buf+=decoder.decode(value,{stream:true});let boundary;while((boundary=buf.indexOf('\n\n'))>=0){const frame=buf.slice(0,boundary);buf=buf.slice(boundary+2);for(const line of frame.split('\n'))if(line.startsWith('data: '))onEvent(JSON.parse(line.slice(6)))}}}
@@ -17,7 +17,7 @@ document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>setMode(t.dataset.mod
 $('locationBtn').onclick=()=>{if(!navigator.geolocation)return toast('Location unavailable');$('locationNote').textContent='Locating…';navigator.geolocation.getCurrentPosition(p=>{coords={lat:p.coords.latitude,lng:p.coords.longitude};$('locationNote').textContent='Location recorded for ETA'},()=>{$('locationNote').textContent='Using city centre for ETA'})};
 $('authForm').onsubmit=async e=>{e.preventDefault();$('start').disabled=true;try{const data=mode==='demo'?await api('/api/eval/token','POST',profileFrom()):await api('/api/auth/'+mode,'POST',{email:$('email').value,password:$('password').value,...(mode==='signup'?{profile:profileFrom()}: {})});token=data.token;sessionStorage.setItem('twiggy_token',token);await enter()}catch(e){$('authError').textContent=e.message}finally{$('start').disabled=false}};
 function renderProfile(){const p=$('profileSummary');p.replaceChildren(el('strong','',dietNames[profile.diet]),el('div','muted',profile.city+' · '+money(profile.budget)+' budget'));const tags=el('div','profile-tags');for(const a of profile.allergens)tags.append(el('span','tag warn','No '+label(a)));if(!profile.allergens.length)tags.append(el('span','tag','No saved allergies'));p.append(tags);$('cityBadge').textContent=profile.city}
-async function enter(){profile=await api('/api/profile');show('authScreen',false);show('workspace',true);show('logout',true);show('mobileMenu',true);show('mobileCart',true);renderProfile();renderCart(await api('/api/cart'));try{voiceCfg=await api('/api/voice')}catch{}setVoiceStatus(voiceCfg.enabled?'Sarvam voice · Recordings are sent to Sarvam for transcription. Review before sending.':'Browser voice · Review your transcript before sending.');const orders=await api('/api/orders');const ongoing=orders.find(o=>!['DELIVERED','CANCELLED'].includes(o.status));if(ongoing)track(ongoing.order_id)}
+async function enter(){profile=await api('/api/profile');show('authScreen',false);show('workspace',true);show('logout',true);show('mobileMenu',true);show('mobileCart',true);renderProfile();renderCart(await api('/api/cart'));try{voiceCfg=await api('/api/voice')}catch{}setVoiceStatus(voiceCfg.enabled?'Sarvam voice · Recordings are sent to Sarvam for transcription. Review before sending.':'Browser voice · Review your transcript before sending.');const orders=await api('/api/orders');const ongoing=orders.find(o=>!['DELIVERED','CANCELLED'].includes(o.status));const latest=ongoing||orders[0];if(latest)track(latest.order_id,latest)}
 $('logout').onclick=()=>{sessionStorage.removeItem('twiggy_token');location.reload()};
 function invalidatePreview(){
   show('confirmActions',false);
@@ -41,7 +41,7 @@ function renderCart(c){
     const empty=el('div','empty'),icon=el('div','bag-icon');
     icon.setAttribute('aria-hidden','true');
     const title=el('strong','','Your cart is empty');
-    const hint=el('p','empty-hint',c.blocked?'Clear the draft to start a new request.':activeOrder?'Your latest order is in tracking below.':'Ask Genie for a meal to start your order.');
+    const hint=el('p','empty-hint',c.blocked?'Clear the draft to start a new request.':activeOrder?'Track your order above the chat.':'Ask Genie for a meal to start your order.');
     const start=el('button','outline empty-action','Find a meal');
     start.type='button';if(c.blocked){start.textContent='Clear draft';start.onclick=()=>{closeDrawers();send('clear cart')}}else start.onclick=()=>{closeDrawers();$('message').focus()};
     empty.append(icon,title,hint,start);list.append(empty);
@@ -115,7 +115,7 @@ function cards(items,node,selection){
   }
   node.append(grid);
 }
-async function send(message,displayMessage=message){if(!message.trim()||busy||cartEditing||voiceBusy||!token)return;busy=true;$('voice').disabled=true;stopPlayback();$('reviewCart').disabled=true;document.querySelectorAll('.qty button,.dish-choice').forEach(b=>b.disabled=true);$('send').disabled=true;show('confirmActions',false);if(!/^(yes|confirm again|track\b)/i.test(message.trim()))invalidatePreview();$('messages').querySelector('.welcome')?.remove();$('messages').append(el('div','bubble userbubble',displayMessage));const agent=newAgent();let completed=false;scroll();try{await stream('/api/chat',{message},event=>{if(event.type==='status')agent.body.textContent=event.message;else if(event.type==='tool')traceRow(event,agent.trace);else if(event.type==='result'){completed=event.outcome!=='error';agent.body.textContent=event.reply;agent.trace.open=false;if(event.selection)activeSelection=event.selection;else if(!['Review cart','preview my cart','no'].includes(message))activeSelection=null;cards(event.cards,agent.content,event.selection);if(event.preview){invalidatePreview();const p=el('div','preview order-preview');p.append(el('h4','','Order preview · '+money(event.preview.total)),el('p','',(event.preview.items||[]).map(i=>i.quantity+' × '+i.name).join(' · ')),el('p','preview-status','ETA '+event.preview.eta_minutes+' min · No order placed'));agent.content.append(p)}renderCart(event.cart);if(['preview','extra_confirmation'].includes(event.outcome)){show('confirmActions',true);$('confirmSummary').textContent=event.outcome==='extra_confirmation'?'Extra approval · '+money(event.cart.total):'Review · '+money(event.cart.total);$('confirmYes').textContent=event.outcome==='extra_confirmation'?'Confirm again':'Confirm order'}if(event.order?.ok&&event.order.order_id){invalidatePreview();trackingMessage=el('p','preview','Tracking order…');agent.content.append(trackingMessage);track(event.order.order_id)}if(event.meta)agent.content.append(el('small','muted',event.meta.model));if(event.voice_reply_id||window.speechSynthesis)addSpeakButton(event,agent.content);}scroll()})}catch(e){agent.body.textContent='Could not finish: '+e.message}finally{busy=false;$('send').disabled=false;$('voice').disabled=false;try{renderCart(await api('/api/cart'))}catch{}scroll();$('message').focus()}return completed}
+async function send(message,displayMessage=message){if(!message.trim()||busy||cartEditing||voiceBusy||!token)return;busy=true;$('voice').disabled=true;stopPlayback();$('reviewCart').disabled=true;document.querySelectorAll('.qty button,.dish-choice').forEach(b=>b.disabled=true);$('send').disabled=true;show('confirmActions',false);if(!/^(yes|confirm again|track\b)/i.test(message.trim()))invalidatePreview();$('messages').querySelector('.welcome')?.remove();$('messages').append(el('div','bubble userbubble',displayMessage));const agent=newAgent();let completed=false;scroll();try{await stream('/api/chat',{message},event=>{if(event.type==='status')agent.body.textContent=event.message;else if(event.type==='tool')traceRow(event,agent.trace);else if(event.type==='result'){completed=event.outcome!=='error';agent.body.textContent=event.reply;agent.trace.open=false;if(event.selection)activeSelection=event.selection;else if(!['Review cart','preview my cart','no'].includes(message))activeSelection=null;cards(event.cards,agent.content,event.selection);if(event.preview){invalidatePreview();const p=el('div','preview order-preview');p.append(el('h4','','Order preview · '+money(event.preview.total)),el('p','',(event.preview.items||[]).map(i=>i.quantity+' × '+i.name).join(' · ')),el('p','preview-status','ETA '+event.preview.eta_minutes+' min · No order placed'));agent.content.append(p)}renderCart(event.cart);if(['preview','extra_confirmation'].includes(event.outcome)){show('confirmActions',true);$('confirmSummary').textContent=event.outcome==='extra_confirmation'?'Extra approval · '+money(event.cart.total):'Review · '+money(event.cart.total);$('confirmYes').textContent=event.outcome==='extra_confirmation'?'Confirm again':'Confirm order'}if(event.order?.ok&&event.order.order_id){invalidatePreview();trackingMessage=el('p','preview','Tracking order…');trackingMessage.dataset.orderId=event.order.order_id;agent.content.append(trackingMessage);track(event.order.order_id,event.order)}if(event.meta)agent.content.append(el('small','muted',event.meta.model));if(event.voice_reply_id||window.speechSynthesis)addSpeakButton(event,agent.content);}scroll()})}catch(e){agent.body.textContent='Could not finish: '+e.message}finally{busy=false;$('send').disabled=false;$('voice').disabled=false;try{renderCart(await api('/api/cart'))}catch{}scroll();$('message').focus()}return completed}
 $('chatForm').onsubmit=e=>{e.preventDefault();if(busy||cartEditing||voiceBusy)return;const text=$('message').value;$('message').value='';$('message').style.height='auto';send(text)};
 $('message').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('chatForm').requestSubmit()}};
 $('confirmYes').onclick=()=>send($('confirmYes').textContent==='Confirm again'?'confirm again':'yes');$('confirmNo').onclick=()=>send('no');
@@ -131,12 +131,71 @@ $('mobileMenu').onclick=()=>toggleDrawer('sidebar','mobileMenu');$('mobileCart')
 window.addEventListener('resize',()=>{if(innerWidth>950)closeDrawers();else if(innerWidth>700&&$('cartPanel').classList.contains('drawer-open'))closeDrawers()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDrawers()});
 $('message').addEventListener('input',()=>{$('message').style.height='auto';$('message').style.height=Math.min(150,$('message').scrollHeight)+'px'});
-function timeline(o){if(!o.ok)return;if(trackingMessage)trackingMessage.textContent='Live delivery status · '+label(o.status);show('tracking',true);$('trackId').textContent=o.order_id+' · '+label(o.status);const steps=['PLACED','ACCEPTED','PREPARING','OUT_FOR_DELIVERY','DELIVERED'];let idx=steps.indexOf(o.status);$('timeline').replaceChildren();if(o.status==='CANCELLED')$('timeline').append(el('p','warning','Order cancelled'));else steps.forEach((s,n)=>{const row=el('div','time-step'+(n<=idx?' done':'')+(n===idx?' current':''));row.append(el('span','step',n<=idx?'✓':String(n+1)),el('span','',label(s)));$('timeline').append(row)});$('cancelBtn').disabled=!['PLACED','ACCEPTED'].includes(o.status)}
-function track(id){trackingAbort?.abort();trackingAbort=new AbortController();activeOrder=id;const hint=document.querySelector('.empty-hint');if(hint)hint.textContent='Your latest order is in tracking below.';stream('/api/orders/'+id+'/events',null,timeline,trackingAbort.signal).catch(e=>{if(e.name!=='AbortError')toast(e.message)})}
-$('cancelBtn').onclick=()=>send('cancel order '+activeOrder);
+const orderSteps=['PLACED','ACCEPTED','PREPARING','OUT_FOR_DELIVERY','DELIVERED'];
+const orderLabels={PLACED:'Order placed',ACCEPTED:'Restaurant accepted',PREPARING:'Preparing your meal',OUT_FOR_DELIVERY:'Out for delivery',DELIVERED:'Order delivered',CANCELLED:'Order cancelled'};
+function timeline(o){
+  if(!o?.ok||o.order_id!==activeOrder)return;
+  trackingState=o;
+  const idx=orderSteps.indexOf(o.status),cancelled=o.status==='CANCELLED',delivered=o.status==='DELIVERED';
+  const status=orderLabels[o.status]||label(o.status);
+  if(trackingMessage?.dataset.orderId===o.order_id)trackingMessage.textContent='Delivery status · '+label(o.status);
+  $('tracking').dataset.state=o.status;
+  $('trackStatus').textContent=status;
+  $('trackMark').textContent=cancelled?'×':delivered?'✓':'◷';
+  $('trackSummary').textContent=delivered||cancelled?'Simulated delivery · '+money(o.total):'Est. '+o.eta_minutes+' min at checkout · Simulation';
+  $('trackDetails').firstChild.textContent=(delivered||cancelled?'View order ':'Track order ');
+  $('trackId').textContent=o.order_id+' · '+status;
+  const progress=$('trackProgress');progress.replaceChildren();
+  progress.setAttribute('aria-label',cancelled?'Order cancelled':status+' · Step '+(idx+1)+' of 5');
+  if(!cancelled)orderSteps.forEach((step,n)=>{const segment=el('span','track-segment'+(n<=idx?' complete':'')+(n===idx?' current':''));segment.title=orderLabels[step];progress.append(segment)});
+  $('timeline').replaceChildren();
+  if(cancelled)$('timeline').append(el('p','warning','Order cancelled'));
+  else orderSteps.forEach((step,n)=>{
+    const row=el('div','time-step'+(n<=idx?' done':'')+(n===idx?' current':''));
+    if(n===idx)row.setAttribute('aria-current','step');
+    row.append(el('span','step',n<=idx?'✓':String(n+1)),el('span','',orderLabels[step]));$('timeline').append(row);
+  });
+  const summary=$('trackOrderSummary');summary.replaceChildren();
+  for(const item of o.items||[])summary.append(el('div','tracked-item',item.quantity+' × '+item.name+' · '+item.restaurant_name));
+  summary.append(el('strong','',money(o.total)),el('small','muted','Original estimate: '+o.eta_minutes+' min'));
+  $('trackNotice').textContent='Simulated delivery · The demo advances faster than the estimated delivery time.';
+  $('cancelBtn').disabled=!['PLACED','ACCEPTED'].includes(o.status);
+  show('tracking',true);
+}
+function trackingUnavailable(){
+  $('trackSummary').textContent='Live updates paused · Refresh status';
+  $('trackNotice').textContent='Live updates paused. The status shown is the last received update. Refresh to reconnect.';
+  $('cancelBtn').disabled=true;
+}
+async function track(id,snapshot){
+  trackingAbort?.abort();
+  const controller=new AbortController();trackingAbort=controller;
+  if(activeOrder!==id||!trackingState){
+    trackingState=null;$('tracking').dataset.state='';
+    $('trackStatus').textContent='Loading order…';$('trackSummary').textContent='Simulated delivery';
+    $('trackId').textContent=id;$('trackProgress').replaceChildren();$('timeline').replaceChildren();$('trackOrderSummary').replaceChildren();
+    $('trackMark').textContent='◷';$('trackDetails').firstChild.textContent='Track order ';$('trackNotice').textContent='Connecting to simulated delivery…';
+    $('cancelBtn').disabled=true;
+  }
+  activeOrder=id;show('tracking',true);
+  const hint=document.querySelector('.empty-hint');if(hint)hint.textContent='Track your order above the chat.';
+  if(snapshot)timeline(snapshot);
+  try{
+    await stream('/api/orders/'+encodeURIComponent(id)+'/events',null,event=>{
+      if(controller.signal.aborted)return;
+      if(event.ok)timeline(event);else trackingUnavailable();
+    },controller.signal);
+    if(!controller.signal.aborted&&(!trackingState||!['DELIVERED','CANCELLED'].includes(trackingState.status)))trackingUnavailable();
+  }catch(e){if(!controller.signal.aborted)trackingUnavailable()}
+}
+function openTracking(){closeDrawers();if(!$('trackingDialog').open)$('trackingDialog').showModal()}
+$('trackDetails').onclick=openTracking;
+$('closeTracking').onclick=()=>$('trackingDialog').close();
+$('refreshTracking').onclick=()=>{if(activeOrder)track(activeOrder)};
+$('cancelBtn').onclick=()=>{if(!busy&&!cartEditing&&!voiceBusy&&activeOrder){$('trackingDialog').close();send('cancel order '+activeOrder)}};
 function modal(title){closeDrawers();$('modalTitle').textContent=title;$('modalBody').replaceChildren();$('modal').showModal();return $('modalBody')}
 $('closeModal').onclick=()=>$('modal').close();
-$('ordersBtn').onclick=async()=>{const b=modal('Order history');try{const orders=await api('/api/orders');if(!orders.length)b.append(el('p','muted','No orders yet.'));orders.forEach(o=>{const r=el('div','history-row'),left=el('div');left.append(el('strong','',o.order_id),el('div','muted',label(o.status)+' · '+money(o.total)));const bt=el('button','outline','Track');bt.onclick=()=>{$('modal').close();track(o.order_id)};r.append(left,bt);b.append(r)})}catch(e){b.append(el('p','error',e.message))}};
+$('ordersBtn').onclick=async()=>{const b=modal('Order history');try{const orders=await api('/api/orders');if(!orders.length)b.append(el('p','muted','No orders yet.'));orders.forEach(o=>{const r=el('div','history-row'),left=el('div');left.append(el('strong','',o.order_id),el('div','muted',label(o.status)+' · '+money(o.total)));const bt=el('button','outline','Track');bt.onclick=()=>{$('modal').close();track(o.order_id,o);openTracking()};r.append(left,bt);b.append(r)})}catch(e){b.append(el('p','error',e.message))}};
 $('mcpBtn').onclick=()=>{const b=modal('Connect your AI assistant');b.append(el('p','muted','Use a remote Streamable HTTP MCP client with this endpoint and Authorization header. Your token is private.'));const pre=el('pre','',location.origin+'/mcp');b.append(pre);const cp=el('button','outline','Copy bearer token');cp.onclick=async()=>{try{await navigator.clipboard.writeText(token);toast('Private token copied')}catch{toast('Clipboard unavailable')}};b.append(cp,el('p','muted','Set Authorization: Bearer YOUR_TOKEN in MCP Inspector or a compatible client. Token expires in 14 days.'))};
 $('profileBtn').onclick=()=>{if(!profile){$('authScreen').scrollIntoView();return}const b=modal('Food profile'),form=el('form');const fields=$('prefs').cloneNode(true);fields.removeAttribute('id');fields.querySelector('#locationBtn').remove();fields.querySelector('#locationNote').remove();form.append(fields);const save=el('button','primary','Save preferences');save.type='submit';form.append(save);b.append(form);populate(form,profile);form.onsubmit=async e=>{e.preventDefault();try{const next=profileFrom(form);delete next.lat;delete next.lng;const changed=next.city!==profile.city||next.address!==profile.address;profile=await api('/api/profile','PUT',{...profile,...next,...(changed?{lat:null,lng:null}:{})});renderProfile();renderCart(await api('/api/cart'));invalidatePreview();$('modal').close();toast('Preferences updated. Review the cart before ordering.')}catch(e){toast(e.message)}}};
 function setVoiceStatus(text,active=false){$('voiceStatus').textContent=text;$('voiceStatus').classList.toggle('recording',active)}

@@ -51,6 +51,14 @@
   </aside>
   <section class="chat-area">
     <div class="chat-top"><div class="chat-identity"><span class="chat-brand">✳</span><div><h2>Genie</h2><span class="subtle-status"><i></i> Food ordering assistant</span></div></div><span id="cityBadge" class="pill"></span></div>
+    <section id="tracking" class="tracking-strip hidden" aria-label="Order tracking">
+      <div class="tracking-main">
+        <span id="trackMark" class="tracking-mark" aria-hidden="true">◷</span>
+        <div class="tracking-copy"><strong id="trackStatus" role="status">Loading order…</strong><span id="trackSummary">Simulated delivery</span></div>
+        <button id="trackDetails" class="tracking-link" type="button">Track order <span aria-hidden="true">↗</span></button>
+      </div>
+      <div id="trackProgress" class="track-progress" aria-label="Delivery progress"></div>
+    </section>
     <div id="messages" class="messages" role="log" aria-live="polite">
       <div class="welcome"><span class="hero-mark">✳</span><h1>What's on your mind?</h1><p>Ask for anything. I'll find options that fit your preferences.</p><div class="quick-grid" id="quickPrompts"></div></div>
     </div>
@@ -64,10 +72,17 @@
     <div id="cartItems" class="cart-items"></div>
     <div id="cartTotals" class="cart-totals hidden"><div><span>Subtotal</span><strong id="subtotal">₹0</strong></div><div><span>Estimated delivery</span><strong id="eta">—</strong></div><div class="total"><span>Total</span><strong id="total">₹0</strong></div><div class="budget-meter"><div><span id="budgetLabel">Budget</span><span id="budgetAmount"></span></div><progress id="budgetProgress" max="100" value="0"></progress></div><div id="budgetWarning" role="status"></div><button id="reviewCart" class="outline review-cart" type="button">Review order <span aria-hidden="true">→</span></button><button id="clearCart" class="ghost clear-draft" type="button">Clear draft</button></div>
     <div class="safety-card" id="safetyCard"><div class="safety-icon" id="safetyIcon">✓</div><div><strong id="safetyTitle">Safety checks</strong><p id="safetyText">Genie checks the menu labels and your food preferences before ordering.</p></div></div>
-    <div id="tracking" class="tracking hidden"><div class="eyebrow">ORDER TRACKING</div><h3 id="trackId"></h3><div id="timeline"></div><button id="cancelBtn" class="outline">Cancel order</button></div>
   </aside>
 </main>
 <dialog id="modal"><div class="modal-head"><h2 id="modalTitle"></h2><button id="closeModal" class="ghost" aria-label="Close dialog">✕</button></div><div id="modalBody"></div></dialog>
+<dialog id="trackingDialog" aria-labelledby="trackingTitle">
+  <div class="modal-head"><h2 id="trackingTitle">Order tracking</h2><button id="closeTracking" class="ghost" aria-label="Close order tracking">✕</button></div>
+  <p id="trackId" class="tracking-id muted"></p>
+  <div id="trackOrderSummary" class="track-order-summary"></div>
+  <div id="timeline" class="tracking-timeline"></div>
+  <p id="trackNotice" class="muted">Simulated delivery · The demo advances faster than the estimated delivery time.</p>
+  <div class="tracking-actions"><button id="refreshTracking" class="outline" type="button">Refresh status</button><button id="cancelBtn" class="ghost" type="button" disabled>Cancel order</button></div>
+</dialog>
 <div id="drawerBackdrop" class="drawer-backdrop hidden"></div>
 <div id="toast" class="toast hidden" role="status"></div>
 <script src="/assets/app.js" defer></script>

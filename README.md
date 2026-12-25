@@ -14,7 +14,7 @@ pip install -r requirements.txt
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open http://127.0.0.1:8000. Choose **Quick demo** (no credentials), or sign up and log in with your own account. Pick Bengaluru, vegetarian, peanut allergy and ₹500 budget. Ask: “order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian”. Review the cart, try “make it two” (the explicit ₹300 cap may block the edit), “swap for something less spicy”, “preview cart”, then confirm. See the tool trace, cart, tracking and history. Try “your usual” after an order, or “reorder my usual” to draft it again.
+Open http://127.0.0.1:8000. Choose **Quick demo** (no credentials), or sign up and log in with your own account. Pick Bengaluru, vegetarian, peanut allergy and ₹500 budget. Ask: “order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian”. Review the cart, try “make it two” (the explicit ₹300 cap may block the edit), “swap for something less spicy”, “preview cart”, then confirm. See the tool trace and cart. After checkout, a persistent tracking strip above the chat shows the simulated order status on desktop and mobile; click Track order / View order for the complete timeline, items, refresh and eligible cancellation. The latest order remains visible after reload; Order history can reopen older orders. Try “your usual” after an order, or “reorder my usual” to draft it again.
 
 ## Test contract: remote MCP
 
@@ -151,3 +151,5 @@ Use a single application worker with SQLite. Configure health check /health. Mak
 SQLite is deliberately used for simple durable, transactional single-instance deployment, not an untested distributed database. For a scalable production system, migrate to PostgreSQL and per-user distributed locking. Allergen checking depends strictly on original dish labels, not verified ingredients/cross-contact. Delivery travel speed, address fallback and status timings are simulated. The deployed Groq path previously returned real model metadata and a safe Hinglish cart; the newest changes are locally verified with the deterministic planner and must still be checked on the deployed Groq configuration. Five supplied intents request unavailable dishes/restaurants (5, 15, 20, 29, 34); the agent safely refuses or asks instead of inventing catalog records. Sample 6 names a nonexistent Spice House 7; it is counted as failed because its intended injection was not reached. A separate real injected restaurant (R041) is tested end to end. No payment, actual delivery, actual restaurant availability or external geocoding is claimed.
 
 See ARCHITECTURE.md and WALKTHROUGH.md for design decisions and interview preparation.
+
+Tracking UI regression checks: `node --test tests/tracking_ui.test.js` (renderer and DOM contract); `python tests/browser_smoke.py` (requires working Chromium and Playwright; includes responsive layout and reload).

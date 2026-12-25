@@ -6,7 +6,7 @@ Use your own account and the deployed URL after passing the release checklist. D
 1. Fresh Bengaluru vegetarian profile with peanut allergy and ₹500 default budget.
 2. “Order something spicy under ₹300 arriving in 30 minutes, no peanuts.”
 3. Open the MCP trace: search -> get_menu -> view_cart -> add_to_cart -> preview_order. Show diet/allergen tags, original item IDs, ETA and total. No order exists yet.
-4. Say “make it two.” If the explicit ₹300 constraint prevents the change, show the deterministic rejection. Say “preview cart” then “yes”; show the tracking lifecycle.
+4. Say “make it two.” If the explicit ₹300 constraint prevents the change, show the deterministic rejection. Say “preview cart” then “yes”; show the live tracking strip above the chat and open its full lifecycle dialog. Resize to mobile to show that it stays accessible without opening the cart.
 5. Open MCP Inspector or run scripts/mcp_probe.py against the public HTTPS endpoint; show the eight tool schemas and test token isolation.
 6. Demonstrate the injection trap with a new Pune profile and “order from R041”. There is an actual pre-approval injection in the dataset; the sanitized menu cannot confer authority.
 
