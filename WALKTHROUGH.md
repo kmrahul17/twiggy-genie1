@@ -62,3 +62,8 @@ With the private Sarvam key configured, click the mic, speak “Mujhe 300 rupaye
 5. Try "show me food within 30 minutes" (ETA only, not ₹30), "I have a sesame allergy" (unverified allergy refusal), and "make it -2" (invalid quantity).
 
 Latest deterministic local evidence: 28 automated tests, 34/40 strict intents with zero violations, 6/6 user-approved unavailable-catalog recovery, and 10/10 development regressions. Do not claim the new UI or Groq behavior has been tested live until the new build is deployed and checked.
+
+
+## Demonstrate personalization
+
+Try "recommend breakfast under 300 within 45 minutes" with peanut allergy and vegetarian profile. Explain that the meal period uses IST, dish-name keywords are a soft ranking signal and the candidate set already passed authoritative MCP filters. No separate ML training is necessary. After making two simulated orders of the same item, choose My usual; frequency and recency are derived only from that user's non-cancelled orders. Change to a conflicting allergy and demonstrate that the usual is refused. The existing SSE pipeline is exercised by an authenticated integration test that advances simulated order time and verifies streaming and user ownership.

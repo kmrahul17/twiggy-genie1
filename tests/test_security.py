@@ -340,4 +340,74 @@ class Security(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.chat(t,"yes"))["outcome"],"clarification")
         self.assertEqual((await self.chat(t,"review cart"))["outcome"],"preview")
 
+    async def test_contextual_recommendations_respect_safety(self):
+        t=await self.token(allergens=["peanut","dairy"],budget=300)
+        r=await self.chat(t,"recommend breakfast under 300 within 45 minutes")
+        self.assertEqual(r["outcome"],"recommendations",r["reply"])
+        self.assertTrue(r["cards"])
+        self.assertFalse(r["cart"]["items"])
+        self.assertTrue(all(d["price"]<=300 and d["eta_minutes"]<=45 and d["veg_type"]=="veg" and not {"peanut","dairy"}&set(d["allergens"]) for d in r["cards"]))
+        self.assertTrue(any(k in d["name"].lower() for d in r["cards"] for k in ("dosa","idli","upma","vada","paratha")))
+        selected=await self.chat(t,"first one")
+        self.assertEqual(selected["outcome"],"preview")
+        self.assertIsNone(selected["order"])
+
+    async def test_personal_history_frequency_isolation_and_revalidation(self):
+        t=await self.token(allergens=[],budget=1000)
+        other=await self.token(allergens=[],budget=1000)
+        self.assertEqual((await self.chat(other,"my usual"))["outcome"],"clarification")
+        results=await self.tool(t,"search_restaurants",query="chilli paneer",dish_only=True,max_price=500,limit=20)
+        d=next(x for x in results["dishes"] if "dairy" in x["allergens"])
+        alt=(await self.tool(t,"search_restaurants",query="idli",dish_only=True,max_price=300))["dishes"][0]
+        # Two prior orders for one dish, one more recent order for a different dish,
+        # and a cancelled order that must not contribute to frequency.
+        for dish,cancel in [(d,False),(d,False),(alt,False),(alt,True)]:
+            self.assertTrue((await self.tool(t,"add_to_cart",dish_id=dish["id"]))["ok"])
+            prev=await self.tool(t,"preview_order")
+            placed=await self.tool(t,"place_order",confirmation_id=prev["confirmation_id"])
+            self.assertTrue(placed["ok"])
+            if cancel:self.assertTrue((await self.tool(t,"cancel_order",order_id=placed["order_id"]))["ok"])
+        r=await self.chat(t,"show me my usual")
+        self.assertEqual(r["outcome"],"recommendations",r["reply"])
+        self.assertEqual(r["cards"][0]["id"],d["id"])
+        self.assertIn("2 previous order(s)",r["reply"])
+        self.assertFalse(r["cart"]["items"])
+        self.assertEqual((await self.chat(other,"my usual"))["outcome"],"clarification")
+        r=await self.chat(t,"reorder my usual")
+        self.assertEqual(r["outcome"],"preview",r["reply"])
+        self.assertIsNone(r["order"])
+        async with httpx.AsyncClient(trust_env=False) as c:
+            headers={"Authorization":"Bearer "+t}
+            profile=(await c.get(self.base+"/api/profile",headers=headers)).json()
+            profile["allergens"]=["dairy"]
+            self.assertEqual((await c.put(self.base+"/api/profile",headers=headers,json=profile)).status_code,200)
+        r=await self.chat(t,"my usual")
+        self.assertEqual(r["outcome"],"refusal",r["reply"])
+        self.assertFalse(r["cards"])
+
+    async def test_tracking_sse_ownership_and_terminal_state(self):
+        t=await self.token();other=await self.token()
+        d=(await self.tool(t,"search_restaurants",max_price=300))["dishes"][0]
+        await self.tool(t,"add_to_cart",dish_id=d["id"])
+        prev=await self.tool(t,"preview_order")
+        placed=await self.tool(t,"place_order",confirmation_id=prev["confirmation_id"])
+        oid=placed["order_id"]
+        async with httpx.AsyncClient(trust_env=False,timeout=12) as c:
+            url=self.base+"/api/orders/"+oid+"/events"
+            headers={"Authorization":"Bearer "+other}
+            denied=await c.get(url,headers=headers)
+            self.assertFalse(json.loads(next(x[6:] for x in denied.text.splitlines() if x.startswith("data: ")))["ok"])
+            async with c.stream("GET",url,headers={"Authorization":"Bearer "+t}) as response:
+                lines=response.aiter_lines()
+                async def event():
+                    async for line in lines:
+                        if line.startswith("data: "):return json.loads(line[6:])
+                self.assertEqual((await event())["status"],"PLACED")
+                with sqlite3.connect(self.tmp.name+"/test.sqlite") as db:
+                    db.execute("UPDATE orders SET created=? WHERE id=?",(time.time()-61,oid))
+                self.assertEqual((await event())["status"],"ACCEPTED")
+                with sqlite3.connect(self.tmp.name+"/test.sqlite") as db:
+                    db.execute("UPDATE orders SET created=? WHERE id=?",(time.time()-241,oid))
+                self.assertEqual((await event())["status"],"DELIVERED")
+
 if __name__=="__main__":unittest.main(verbosity=2)

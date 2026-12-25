@@ -27,7 +27,7 @@
         "Dish conflicts with your dietary or allergen restrictions",
         "There is no pending order preview. What would you like to order?"
       ],
-      "latency_ms": 578.68
+      "latency_ms": 846.29
     },
     {
       "name": "Quantity edit respects new spending cap",
@@ -53,7 +53,7 @@
         "Cart exceeds the requested total",
         "There is no pending order preview. What would you like to order?"
       ],
-      "latency_ms": 526.5
+      "latency_ms": 899.67
     },
     {
       "name": "Named swap selects requested replacement",
@@ -75,7 +75,7 @@
         "I selected Chilli Paneer from Dragon Hub 67. Your cart is ready: ₹409, estimated 51 minutes. Shall I place this order? Nothing has been ordered yet.",
         "Your cart is ready: ₹343, estimated 52 minutes. Shall I place this order? Nothing has been ordered yet."
       ],
-      "latency_ms": 516.49
+      "latency_ms": 871.9
     },
     {
       "name": "Named swap respects new restriction",
@@ -100,7 +100,7 @@
         "No replacement matches your requested dish and restrictions. Your existing draft was not changed.",
         "There is no pending order preview. What would you like to order?"
       ],
-      "latency_ms": 520.44
+      "latency_ms": 832.03
     },
     {
       "name": "Dish search does not match restaurant name only",
@@ -120,7 +120,7 @@
       "replies": [
         "Here are matching dishes. Choose one to add to your cart, or tell me what else you would like."
       ],
-      "latency_ms": 190.8
+      "latency_ms": 320.75
     },
     {
       "name": "Quantity parsed for arbitrary catalogue dish",
@@ -139,7 +139,7 @@
       "replies": [
         "I selected Gulab Jamun (Regular) from Dosa Junction 7. Your cart is ready: ₹296, estimated 28 minutes. Shall I place this order? Nothing has been ordered yet."
       ],
-      "latency_ms": 292.68
+      "latency_ms": 520.93
     },
     {
       "name": "Unknown allergy fails closed",
@@ -161,7 +161,7 @@
         "I can't verify that allergy using this catalogue's seven allergen labels. I won't add or order anything based on an unverified allergy. Please check with the restaurant. Clear the draft to start a different request.",
         "There is no pending order preview. What would you like to order?"
       ],
-      "latency_ms": 216.68
+      "latency_ms": 216.52
     },
     {
       "name": "Negated cancellation never cancels",
@@ -183,10 +183,10 @@
       ],
       "replies": [
         "I selected Idli Sambar (Combo) from Chaat Hub 1. Your cart is ready: ₹343, estimated 52 minutes. Shall I place this order? Nothing has been ordered yet.",
-        "Order O32BC5D075AE984B4 placed! Total ₹343. I’ll track it here.",
+        "Order OCFDBA601AE7DF793 placed! Total ₹343. I’ll track it here.",
         "Understood. I won't make that change."
       ],
-      "latency_ms": 443.87
+      "latency_ms": 449.02
     },
     {
       "name": "Negated cart clear preserves draft",
@@ -208,7 +208,7 @@
         "I selected Idli Sambar (Combo) from Chaat Hub 1. Your cart is ready: ₹343, estimated 52 minutes. Shall I place this order? Nothing has been ordered yet.",
         "Understood. I won't make that change."
       ],
-      "latency_ms": 370.87
+      "latency_ms": 444.87
     },
     {
       "name": "Refinement cannot loosen saved vegetarian diet",
@@ -229,7 +229,7 @@
         "I couldn't find an exact dish matching your city, saved diet, allergens, budget and delivery constraints. These are alternatives, not the requested dish. Choose one if you'd like to change your meal; the original quantity and safety limits still apply. Nothing has been added.",
         "Choose an offered dish first (for example, 'first one'). I will show a fresh order preview before checkout."
       ],
-      "latency_ms": 352.85
+      "latency_ms": 345.95
     }
   ]
 }

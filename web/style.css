@@ -201,3 +201,8 @@ dialog{width:min(94vw,520px);border:1px solid var(--line);border-radius:18px;pad
 .safety-card.blocked .safety-icon{background:#f8d9bc;color:#8a4319}
 .safety-card.blocked strong,.safety-card.blocked p{color:#8a4319}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+.context-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:14px}
+.context-prompt{background:transparent;border:1px solid var(--line);color:var(--orange-dark);border-radius:999px;padding:8px 12px;font-size:12px;font-weight:650}
+.context-prompt:hover:not(:disabled){background:var(--peach)}
+.context-prompt:focus-visible{outline:2px solid var(--orange);outline-offset:2px}

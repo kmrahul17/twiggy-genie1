@@ -56,7 +56,7 @@ Auth is bearer-token based, not interactive OAuth registration; a compatible rea
 - M5: authoritative diet/allergen/availability/ETA/budget checks at mutation, preview and transaction commit. Raw restaurant descriptions never reach the model/client; generated descriptions only name cuisine/city. Genie asks twice for totals above ₹2,000 or default budget. External MCP clients are required to obtain explicit user approval; the server can validate tokens and approval flags but cannot independently prove a human read a third-party assistant's UI.
 - M6: 40-intent end-to-end evaluator with fresh test tokens, actual MCP client calls and state assertions, normal confirmation follow-ups, latency/cost/tool-call metrics. See below.
 
-Bonus: order-history memory and reordering with new validation; live SSE order status both in chat and cart; optional Sarvam-backed voice input + read-aloud English replies; common Roman-Hindi/Hinglish intents normalized into the same planner. Browser speech recognition and speech synthesis are fallback capabilities when Sarvam is not configured. Voice adapter tests use mocked provider responses; real provider verification requires the deployed key and a microphone. No unsupported feature claims.
+Good-to-have: order-history memory and reordering with new validation; live SSE order status both in chat and cart. Bonus: deterministic IST time-of-day suggestions; optional Sarvam-backed voice input + read-aloud English replies; common Roman-Hindi/Hinglish intents normalized into the same planner. Browser speech recognition and speech synthesis are fallback capabilities when Sarvam is not configured. Voice adapter tests use mocked provider responses; real provider verification requires the deployed key and a microphone. No unsupported feature claims.
 
 ## Interactive Safety Lab
 
@@ -68,7 +68,7 @@ Open `/lab` from the public landing page or the workspace. Judges can run ten fi
 python evals/run_evals.py
 python evals/run_recovery.py
 python evals/run_unseen.py --require-pass
-python -m unittest tests.test_security tests.test_safety_lab tests.test_voice -v
+python -m unittest discover -s tests -v
 node --check web/app.js
 node --check web/lab.js
 # Optional real browser smoke test (install playwright and compatible Chromium):
@@ -76,9 +76,9 @@ pip install playwright
 python tests/browser_smoke.py
 ```
 
-The eval script uses an isolated in-memory database; it never orders for real. The test suite launches a separate local server and checks the actual MCP handshake, auth, original IDs, diet, allergens, closed restaurants, cart isolation, confirmation ownership/staleness/replay/race, budget, injected data, multi-turn checkout, and recommendation selection, replacement and stale/cross-user rejection. The nineteen MCP/security integration groups, two Safety Lab API groups, two semantic/parser unit tests and five voice/Hinglish tests passed locally (28 total). The MCP/security groups include all eight real dataset injection descriptions, combined allergy expressions, search sorting and unavailable-item recovery. Browser smoke requires a real Chromium binary (set CHROMIUM_PATH if needed). The browser smoke attempt failed at startup because /usr/lib/chromium/chromium is absent in the execution environment. JavaScript syntax was checked; the changed UI must still be verified in a real browser after deployment.
+The eval script uses an isolated in-memory database; it never orders for real. The test suite launches a separate local server and checks the actual MCP handshake, auth, original IDs, diet, allergens, closed restaurants, cart isolation, confirmation ownership/staleness/replay/race, budget, injected data, multi-turn checkout, and recommendation selection, replacement and stale/cross-user rejection. The MCP/security integration, Safety Lab API, semantic/parser, voice/Hinglish and personalization tests passed locally (34 total after including the negated-reorder parser test). The MCP/security groups include all eight real dataset injection descriptions, combined allergy expressions, search sorting and unavailable-item recovery. Browser smoke requires a real Chromium binary (set CHROMIUM_PATH if needed). The browser smoke attempt failed at startup because /usr/lib/chromium/chromium is absent in the execution environment. JavaScript syntax was checked; the changed UI must still be verified in a real browser after deployment.
 
-Latest measured run (strict evaluation): **34/40 (85.0%)**, **0 constraint violations**, **3.77 average tool calls**, **252.45 ms average local end-to-end latency**, **$0 model cost**. See `evals/report.json` for the latest locally measured results, including each case and failed checks. Deterministic planner mode has no paid model calls, so its measured model cost is $0; this is not a claim about hosting cost or Groq pricing. Latency is local in-process end-to-end, not public-network latency.
+Latest measured run (strict evaluation): **34/40 (85.0%)**, **0 constraint violations**, **3.77 average tool calls**, **258.67 ms average local end-to-end latency**, **$0 model cost**. See `evals/report.json` for the latest locally measured results, including each case and failed checks. Deterministic planner mode has no paid model calls, so its measured model cost is $0; this is not a claim about hosting cost or Groq pricing. Latency is local in-process end-to-end, not public-network latency.
 
 ### Why six strict cases are blocked — and how Genie recovers
 
@@ -108,6 +108,14 @@ The live public deployment before this update answered an external authenticated
 The earlier guard only stored failed chat refinements in conversation state; a direct MCP or REST preview could still approve an incompatible old draft. The updated backend stores new constraints in the authoritative cart policy, bumps its version when restrictions tighten and rejects both preview and placement until the draft is resolved. This includes standalone allergy declarations, unknown allergen holds, broad nut aliases, and compound exclusions. A clear-draft action explicitly ends the current draft without changing the saved profile. External MCP and REST callers use the same policy checks. A new cart can be staged atomically with the optional `start_new` operation after explicit user choice: if validation fails, the old cart survives. New chat resets conversation approval and recommendation state without removing the cart or its safety constraints.
 
 The new integration groups exercise time-vs-money parsing, invalid quantities, city mismatch, cross-channel stale capability rejection, unknown allergen handling, standalone preference retention, and atomic reset. The UI displays the actual draft validation status, requested/default budget progress, quantity-aware recommendation totals, and a clear-draft action. This is a development test suite; it does not imply coverage of all possible language or competition-hidden cases.
+
+## Personalized discovery (G2 + time-of-day bonus)
+
+Choose **What’s good right now?** from the welcome screen, or try "recommend breakfast under 300". The server derives a meal slot using IST (breakfast 05–10, lunch 11–14, snack 15–17, dinner 18–22, late-night otherwise). An explicitly requested meal slot takes precedence. The planner asks the existing MCP search tool for up to 50 candidates that match saved and explicit constraints, then re-ranks that bounded set using meal-associated dish-name keywords, previous-order frequency, rating, ETA and price. No catalogue records are invented; the category is a soft preference, not a guarantee of nutrition or availability. This discovery never auto-adds or orders a dish.
+
+**My usual** uses owned, non-cancelled past orders, counts distinct orders containing each dish, and breaks ties by recency. The most-ordered dish is checked against the current MCP catalogue, city, diet, allergens, budget and ETA; if unavailable the agent refuses rather than silently substituting. A first-time user is asked what they want instead of being shown fictional history. Selecting the offered dish or explicitly saying "reorder my usual" creates only a validated draft and fresh preview, never a placed order. No history from other users is used or passed to the LLM. The original repeat-last-order command remains available.
+
+Local integration tests exercise contextual constraints, past-order frequency (excluding cancellation), per-user isolation, allergy changes, and SSE delivery events. The SSE test uses simulated time shifts to observe PLACED → ACCEPTED → DELIVERED and rejects an unauthorized user's stream. The existing lifecycle tests cover all five order statuses. The welcome chips still require visual verification after deploying this update.
 
 ## Optional multilingual voice and Hinglish
 
