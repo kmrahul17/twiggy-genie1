@@ -196,3 +196,20 @@ SQLite remains the simple local/test backend. Optional PostgreSQL uses a transac
 See ARCHITECTURE.md and WALKTHROUGH.md for design decisions and interview preparation.
 
 Tracking UI regression checks: `node --test tests/tracking_ui.test.js` (renderer and DOM contract); `python tests/browser_smoke.py` (requires working Chromium and Playwright; includes responsive layout and reload).
+
+## Judge access and feature status
+
+The public **Quick demo** is the recommended test login: select Bengaluru, Vegetarian, Peanut and ₹500, then click Meet Genie. This creates a fresh isolated evaluation account without credentials or payment. For registered-user login/persistence tests, use Sign up with a new test email and password, sign out, then Log in with those test credentials. Do not publish a shared bearer token or real password. For external MCP testing, use the documented POST /api/eval/token endpoint to create a fresh profile.
+
+Mandatory features M1–M6 are implemented; the public MCP/commerce flow and Safety Lab were verified on Render, and the deterministic 40-intent report remains 34/40 with six exact catalogue limitations. Streaming tool traces, preference memory, simulated tracking, Hinglish, time-of-day suggestions and optional Sarvam voice are implemented; actual voice input/output quality depends on device permissions and provider availability. Group ordering and weather personalization are not implemented. No real payment or delivery.
+
+## AI usage log (development disclosure)
+
+- ChatGPT coding assistance was used extensively during architecture planning, incremental implementation of FastAPI commerce/official MCP/Genie web UI, test design, debugging, interface iteration, PostgreSQL migration support, and documentation. Generated and edited code was integrated in the repository through incremental updates.
+- The participant directed the product and scoring priorities, configured the public repository and hosting, provided the contest dataset, configured the Groq/Sarvam/Neon services privately, ran external MCP and PostgreSQL verification commands, reported live behavior, and reviewed the working deployment.
+- The runtime agent uses optional Groq semantic enrichment (configured model shown in the chat), deterministic intent/constraint parsing, and code-enforced commerce authorization. Sarvam is optional for speech translation and synthesis. Neither provider authorizes checkout.
+- AI assisted test creation and execution; the reported results are actual observed runs, distinguished by scope. Official strict evaluation is not inflated with alternative-recovery results. The participant must be able to explain the architecture and code in the solo walkthrough, and should review every shipped change before affirming the submission declaration.
+
+## Before submission: credential hygiene
+
+Run `python scripts/scan_secrets.py` from your own repository checkout. This scans committed history across local refs and tracked sensitive filenames using common recognizable credential patterns, reporting only paths/revisions and pattern names (never values). It is a heuristic, not proof of the absence of every possible secret; review any findings, and rotate any credential that was ever committed even if later deleted. Keep real provider keys and the database URL only in private deployment environment variables. The .env.example uses placeholders.
