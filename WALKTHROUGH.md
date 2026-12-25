@@ -67,3 +67,6 @@ Latest deterministic local evidence: 28 automated tests, 34/40 strict intents wi
 ## Demonstrate personalization
 
 Try "recommend breakfast under 300 within 45 minutes" with peanut allergy and vegetarian profile. Explain that the meal period uses IST, dish-name keywords are a soft ranking signal and the candidate set already passed authoritative MCP filters. No separate ML training is necessary. After making two simulated orders of the same item, choose My usual; frequency and recency are derived only from that user's non-cancelled orders. Change to a conflicting allergy and demonstrate that the usual is refused. The existing SSE pipeline is exercised by an authenticated integration test that advances simulated order time and verifies streaming and user ownership.
+
+### External MCP proof
+Run `python scripts/mcp_probe.py https://twiggy-genie1.onrender.com --full` from a network with public DNS access. Explain that the script uses the official SDK over Streamable HTTP, independent of the web UI. The evaluation token creates a fresh isolated profile, and a second evaluation user exercises cross-user rejection. The local full probe passed 27 assertions; do not describe it as a successful public SDK test until the HTTPS command passes.

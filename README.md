@@ -32,7 +32,15 @@ Copy returned token into MCP Inspector (Streamable HTTP URL ending in /mcp, Auth
 python scripts/mcp_probe.py http://127.0.0.1:8000
 ```
 
-This creates a fresh user and exercises a read-only tool. It does not place orders. A complete test using the official client over actual TCP is in `tests/test_security.py`.
+This creates a fresh evaluation user, checks missing/invalid bearer rejection and all eight typed schemas, and exercises read-only commerce tools. It does not place orders. To verify the **actual external HTTPS deployment** end to end using the official MCP SDK:
+
+```sh
+python scripts/mcp_probe.py https://twiggy-genie1.onrender.com --full
+```
+
+The full probe uses two fresh eval users, verifies a filtered search, original menu, direct unsafe-dish rejection, cart contents, user isolation, invented/cross-user/stale/replayed confirmations, simulated placement, tracking and cancellation. It creates no real payments or deliveries, prints no bearer or confirmation secrets, and normally cancels the simulated test order before it advances past ACCEPTED. Slow networks may make cancellation ineligible; inspect the reported failure rather than changing the server's cancellation rules. The default invocation is read-only with respect to carts/orders. A complete test using the official client over actual TCP is also in `tests/test_security.py`.
+
+Latest local full probe: **27 assertions passed**, protocol `2025-11-25`, four constrained dish matches, **1.33 s** elapsed on a separate local TCP server with a temporary database and `ORDER_STEP_SECONDS=60`. The same command against Render from the coding workspace could not reach DNS; the new full external HTTPS run is pending. Earlier public wire tests and the deployed browser's successful simulated checkout/stream are separate evidence, not a substitute for the public official-client probe.
 
 | Tool | Inputs (not exhaustive) | Returns |
 |---|---|---|
