@@ -46,3 +46,8 @@ Open /lab and run all cases. Expand the stale-preview or high-value scenario and
 ## Explain one real eval failure
 
 Run the separate multi-turn regression from Safety Lab. Before the fix, “order chilli paneer,” then “make it two, no dairy” ignored the new allergy because the quantity parser returned early; the agent could then offer an unsafe preview relative to the new request. After the fix the parser retains the constraints, the commerce gate refuses the mutation, and the chat approval is invalidated. Reviewing the old draft must also respect those restrictions. The same 10 regression cases measured 1/10 before and 10/10 after; this is a development suite, not a claimed score on judge-hidden tasks. The official 40-case strict score stays separate.
+
+
+## Voice / Hinglish bonus demo
+
+With the private Sarvam key configured, click the mic, speak “Mujhe 300 rupaye ke andar teekha veg khana chahiye bina moongfali,” stop recording, review the translated text, then explicitly send. Inspect the same MCP trace and cart preview, and click Listen for the English spoken reply. No order occurs until the normal confirmation. The voice routes only transcribe or synthesize; they never invoke commerce directly. If Sarvam is unavailable, use text (or configured browser fallback). Explain the per-user ownership check, bounded audio, quotas, and why we keep model credentials server-side.

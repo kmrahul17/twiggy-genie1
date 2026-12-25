@@ -10,6 +10,7 @@ from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from .core import ALLERGENS, ALIASES, CITIES, RESTAURANTS, DISHES, normalized
 from .mcp_server import store
+from .hinglish import normalize_hinglish
 LOCKS=defaultdict(asyncio.Lock)
 NUMBERS={"one":1,"two":2,"three":3,"four":4,"five":5,"six":6,"seven":7,"eight":8,"nine":9,"ten":10}
 CUISINES=sorted({r["cuisine"] for r in RESTAURANTS.values()},key=len,reverse=True)
@@ -56,9 +57,11 @@ def requested_dish(text):
     return ""
 
 def fallback_plan(message,state):
+    message,hinglish,unresolved=normalize_hinglish(message)
     s=message.lower().strip()
     text=normalized(s)
     plan={"action":"search","query":"","quantity":1,"cuisine":None,"max_total":None,"max_eta_minutes":None,"min_spice":None,"max_spice":None,"diet":None,"exclude_allergens":[],"restaurant_id":None}
+    if unresolved:plan["action"]="language_clarification";return plan
     selection=re.fullmatch(r"choose dish (d\d{4}) ([a-f0-9]{16})",s)
     if selection:plan.update(action="select_dish",dish_id=selection[1].upper(),selection_id=selection[2]);return plan
     if s.startswith("choose dish "):plan.update(action="select_dish",dish_id="",selection_id="");return plan
@@ -311,6 +314,9 @@ async def execute(client,uid,msg):
         reply="I can't verify that allergy using this catalogue's seven allergen labels. I won't add or order anything based on an unverified allergy. Please check with the restaurant. Clear the draft to start a different request.";outcome="refusal"
     elif action=="negated_action":
         reply="Understood. I won't make that change.";outcome="clarification"
+    elif action=="language_clarification":
+        if re.search(r"\b(?:bina|nahi|nahin|mat)\b",msg.lower()):state["unverified_allergy"]=True
+        reply="I couldn’t safely interpret all of that request. Please tell me the dish and any allergies or exclusions in English, or use the voice button for a translated transcript.";outcome="clarification"
     elif action=="invalid_limit":
         reply="Please give me a positive budget and delivery window.";outcome="clarification"
     elif action=="invalid_quantity":
@@ -429,8 +435,10 @@ async def execute(client,uid,msg):
                         rec.update(draft_id=chosen["id"],version=out["version"])
                         reply=f'I selected {chosen["name"]} from {chosen["restaurant_name"]}. '+await prepare()
                     else:reply=out.get("message","No matching item could be added");outcome="refusal"
+    voice_reply_id=secrets.token_hex(8)
+    state["voice_replies"]=[*state.get("voice_replies",[]),{"id":voice_reply_id,"text":reply}][-6:]
     store.set_state(uid,state)
-    return {"type":"result","reply":reply,"outcome":outcome,"cards":cards,"selection":{k:selection[k] for k in ("id","version","draft_id")} if selection else None,"preview":{k:v for k,v in preview.items() if k!="confirmation_id"} if preview and preview.get("ok") else None,"order":order,"cart":store.cart(uid),"meta":meta,"trace":client.trace}
+    return {"type":"result","voice_reply_id":voice_reply_id,"reply":reply,"outcome":outcome,"cards":cards,"selection":{k:selection[k] for k in ("id","version","draft_id")} if selection else None,"preview":{k:v for k,v in preview.items() if k!="confirmation_id"} if preview and preview.get("ok") else None,"order":order,"cart":store.cart(uid),"meta":meta,"trace":client.trace}
 async def run_agent(app,uid,token,message):
     async with LOCKS[uid]:
         start=time.perf_counter()

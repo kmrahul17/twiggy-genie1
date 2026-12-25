@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 import json, sqlite3
 from typing import Annotated, Literal
 from fastapi import FastAPI, Depends, HTTPException, Header, Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from .core import ROOT, Profile, RESTAURANTS, DISHES, ALLERGENS, CITIES
@@ -47,6 +47,23 @@ def profile(a=Depends(auth)):return store.profile(a[0])
 @app.put("/api/profile")
 def update_profile(body:Profile,a=Depends(auth)):
     store.set_profile(a[0],body);return store.profile(a[0])
+@app.get("/api/voice")
+def voice_settings(a=Depends(auth)):
+    from .voice import settings
+    return settings()
+@app.post("/api/voice/transcribe")
+async def voice_transcribe(request:Request,a=Depends(auth)):
+    from .voice import transcribe
+    return await transcribe(a[0],request)
+class Speak(BaseModel):
+    reply_id:str=Field(min_length=16,max_length=16,pattern=r"^[a-f0-9]{16}$")
+@app.post("/api/voice/synthesize")
+async def voice_synthesize(body:Speak,a=Depends(auth)):
+    from .voice import synthesize
+    # Only this user's own recent Genie responses may be synthesized.
+    reply=next((x["text"] for x in store.state(a[0]).get("voice_replies",[]) if x["id"]==body.reply_id),None)
+    if reply is None:raise HTTPException(404,"Reply is unavailable. Ask Genie for a new response.")
+    return Response(await synthesize(a[0],reply),media_type="audio/wav",headers={"Cache-Control":"no-store"})
 @app.get("/api/catalog")
 def catalog():return {"cities":list(CITIES),"allergens":sorted(ALLERGENS)}
 @app.get("/api/restaurants")

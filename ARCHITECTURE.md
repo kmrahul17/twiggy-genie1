@@ -60,3 +60,10 @@ The search tool accepts optional `sort_by=rating|price|eta`. If an exact dish is
 ## Multi-turn constraint hardening
 
 The rule planner recognizes negation before cart/cancel actions, extracts constraints after quantity commands, distinguishes named replacement targets, and refuses explicit unsupported allergy labels instead of implying the catalogue verifies them. For named lookup the agent supplies `dish_only=true` to the same MCP search tool, leaving regular external search behavior unchanged. A failed edit leaves its prior cart unchanged, invalidates cached chat approval and stores stricter pending restrictions on the draft; review checks them before creating a new capability. A clear-cart command explicitly ends this draft. The LLM may only fill absent search fields within typed bounds, not authorize state changes. All successful edits pass through the existing deterministic service and require fresh preview. The ten local regression scenarios and the original strict/recovery benchmarks are independent reports.
+
+
+## Voice boundary
+
+Browser MediaRecorder captures short audio only after user interaction. Authenticated /api/voice/transcribe validates the MIME type and bounded byte length, reserves quota, and sends the clip to Sarvam Saaras in English-translation mode. The response is an editable transcript, not a tool call. Only the user's subsequent normal chat submission enters the agent. Typed common Hinglish phrases pass through a deterministic normalizer prior to intent planning; unknown negative ingredients or unsupported allergies fail closed. The production policy is unchanged.
+
+The agent records an opaque ID and text for its last six responses per user. /api/voice/synthesize validates ownership and synthesizes the actual text with Sarvam Bulbul; no arbitrary text or secrets supplied by the client. The audio is returned as a no-store WAV and never stored by Twiggy. Voice quota is process-local with per-user minute and global daily limits. A browser-only fallback operates when Sarvam is unconfigured. No background listening, autoplay, or automatic confirmation.

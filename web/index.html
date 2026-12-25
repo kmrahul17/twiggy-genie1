@@ -55,7 +55,8 @@
       <div class="welcome"><span class="hero-mark">✳</span><h1>What's on your mind?</h1><p>Ask for anything. I'll find options that fit your preferences.</p><div class="quick-grid" id="quickPrompts"></div></div>
     </div>
     <div id="confirmActions" class="confirm-actions hidden"><span id="confirmSummary">Review order</span><button id="confirmYes" class="primary compact">Confirm order</button><button id="confirmNo" class="outline">Not now</button></div>
-    <form id="chatForm" class="composer"><button id="voice" type="button" class="voice" title="Voice input">🎙</button><textarea id="message" rows="1" placeholder="Try: spicy vegetarian food under ₹300…" aria-label="Message Genie" required></textarea><button id="send" class="send" type="submit" aria-label="Send message">➜</button></form>
+    <form id="chatForm" class="composer"><button id="voice" type="button" class="voice" title="Record a voice request" aria-label="Record a voice request" aria-pressed="false">🎙</button><textarea id="message" rows="1" placeholder="Try: spicy vegetarian food under ₹300…" aria-label="Message Genie" required></textarea><button id="send" class="send" type="submit" aria-label="Send message">➜</button></form>
+    <div id="voiceStatus" class="voice-status" role="status">Voice input · Check the transcript before sending.</div>
     <div class="composer-foot">Genie verifies menu data before ordering. <span>Simulated checkout · No real payments.</span></div>
   </section>
   <aside class="cart-panel" id="cartPanel" aria-label="Your cart">

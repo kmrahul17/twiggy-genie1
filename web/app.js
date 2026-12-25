@@ -4,6 +4,7 @@ const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className
 const show=(id,on)=>$(id).classList.toggle('hidden',!on);
 const money=n=>'₹'+Number(n||0).toLocaleString('en-IN');
 const label=s=>String(s||'').replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase());
+let voiceCfg={enabled:false,max_seconds:25,max_audio_bytes:2097152},voiceBusy=false,recorder=null,micStream=null,recordTimer=null,playing=null,audioUrl=null,speakingButton=null;
 let token=sessionStorage.getItem('twiggy_token'),profile=null,mode='demo',catalog=null,busy=false,cartEditing=false,activeOrder=null,trackingAbort=null,trackingMessage=null,activeSelection=null,coords={},toastTimer;
 function toast(s){$('toast').textContent=s;show('toast',true);clearTimeout(toastTimer);toastTimer=setTimeout(()=>show('toast',false),4000)}
 async function api(path,method='GET',body){const r=await fetch(path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});const d=await r.json();if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'Please check your inputs.');return d}
@@ -16,7 +17,7 @@ document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>setMode(t.dataset.mod
 $('locationBtn').onclick=()=>{if(!navigator.geolocation)return toast('Location unavailable');$('locationNote').textContent='Locating…';navigator.geolocation.getCurrentPosition(p=>{coords={lat:p.coords.latitude,lng:p.coords.longitude};$('locationNote').textContent='Location recorded for ETA'},()=>{$('locationNote').textContent='Using city centre for ETA'})};
 $('authForm').onsubmit=async e=>{e.preventDefault();$('start').disabled=true;try{const data=mode==='demo'?await api('/api/eval/token','POST',profileFrom()):await api('/api/auth/'+mode,'POST',{email:$('email').value,password:$('password').value,...(mode==='signup'?{profile:profileFrom()}: {})});token=data.token;sessionStorage.setItem('twiggy_token',token);await enter()}catch(e){$('authError').textContent=e.message}finally{$('start').disabled=false}};
 function renderProfile(){const p=$('profileSummary');p.replaceChildren(el('strong','',dietNames[profile.diet]),el('div','muted',profile.city+' · '+money(profile.budget)+' budget'));const tags=el('div','profile-tags');for(const a of profile.allergens)tags.append(el('span','tag warn','No '+label(a)));if(!profile.allergens.length)tags.append(el('span','tag','No saved allergies'));p.append(tags);$('cityBadge').textContent=profile.city}
-async function enter(){profile=await api('/api/profile');show('authScreen',false);show('workspace',true);show('logout',true);show('mobileMenu',true);show('mobileCart',true);renderProfile();renderCart(await api('/api/cart'));const orders=await api('/api/orders');const ongoing=orders.find(o=>!['DELIVERED','CANCELLED'].includes(o.status));if(ongoing)track(ongoing.order_id)}
+async function enter(){profile=await api('/api/profile');show('authScreen',false);show('workspace',true);show('logout',true);show('mobileMenu',true);show('mobileCart',true);renderProfile();renderCart(await api('/api/cart'));try{voiceCfg=await api('/api/voice')}catch{}setVoiceStatus(voiceCfg.enabled?'Sarvam voice · Recordings are sent to Sarvam for transcription. Review before sending.':'Browser voice · Review your transcript before sending.');const orders=await api('/api/orders');const ongoing=orders.find(o=>!['DELIVERED','CANCELLED'].includes(o.status));if(ongoing)track(ongoing.order_id)}
 $('logout').onclick=()=>{sessionStorage.removeItem('twiggy_token');location.reload()};
 function invalidatePreview(){
   show('confirmActions',false);
@@ -104,8 +105,8 @@ function cards(items,node,selection){
   }
   node.append(grid);
 }
-async function send(message,displayMessage=message){if(!message.trim()||busy||cartEditing||!token)return;busy=true;$('reviewCart').disabled=true;document.querySelectorAll('.qty button,.dish-choice').forEach(b=>b.disabled=true);$('send').disabled=true;show('confirmActions',false);$('messages').querySelector('.welcome')?.remove();$('messages').append(el('div','bubble userbubble',displayMessage));const agent=newAgent();scroll();try{await stream('/api/chat',{message},event=>{if(event.type==='status')agent.body.textContent=event.message;else if(event.type==='tool')traceRow(event,agent.trace);else if(event.type==='result'){agent.body.textContent=event.reply;if(event.selection)activeSelection=event.selection;else if(!['Review cart','preview my cart','no'].includes(message))activeSelection=null;cards(event.cards,agent.content,event.selection);if(event.preview){invalidatePreview();const p=el('div','preview order-preview');p.append(el('h4','','Order preview · '+money(event.preview.total)),el('p','',(event.preview.items||[]).map(i=>i.quantity+' × '+i.name).join(' · ')),el('p','preview-status','ETA '+event.preview.eta_minutes+' min · No order placed'));agent.content.append(p)}renderCart(event.cart);if(['preview','extra_confirmation'].includes(event.outcome)){show('confirmActions',true);$('confirmSummary').textContent=event.outcome==='extra_confirmation'?'Extra approval · '+money(event.cart.total):'Review · '+money(event.cart.total);$('confirmYes').textContent=event.outcome==='extra_confirmation'?'Confirm again':'Confirm order'}if(event.order?.ok&&event.order.order_id){invalidatePreview();trackingMessage=el('p','preview','Tracking order…');agent.content.append(trackingMessage);track(event.order.order_id)}if(event.meta)agent.content.append(el('small','muted',event.meta.model));}scroll()})}catch(e){agent.body.textContent='Could not finish: '+e.message}finally{busy=false;$('send').disabled=false;try{renderCart(await api('/api/cart'))}catch{}scroll();$('message').focus()}}
-$('chatForm').onsubmit=e=>{e.preventDefault();const text=$('message').value;$('message').value='';$('message').style.height='auto';send(text)};
+async function send(message,displayMessage=message){if(!message.trim()||busy||cartEditing||voiceBusy||!token)return;busy=true;$('voice').disabled=true;stopPlayback();$('reviewCart').disabled=true;document.querySelectorAll('.qty button,.dish-choice').forEach(b=>b.disabled=true);$('send').disabled=true;show('confirmActions',false);$('messages').querySelector('.welcome')?.remove();$('messages').append(el('div','bubble userbubble',displayMessage));const agent=newAgent();scroll();try{await stream('/api/chat',{message},event=>{if(event.type==='status')agent.body.textContent=event.message;else if(event.type==='tool')traceRow(event,agent.trace);else if(event.type==='result'){agent.body.textContent=event.reply;if(event.selection)activeSelection=event.selection;else if(!['Review cart','preview my cart','no'].includes(message))activeSelection=null;cards(event.cards,agent.content,event.selection);if(event.preview){invalidatePreview();const p=el('div','preview order-preview');p.append(el('h4','','Order preview · '+money(event.preview.total)),el('p','',(event.preview.items||[]).map(i=>i.quantity+' × '+i.name).join(' · ')),el('p','preview-status','ETA '+event.preview.eta_minutes+' min · No order placed'));agent.content.append(p)}renderCart(event.cart);if(['preview','extra_confirmation'].includes(event.outcome)){show('confirmActions',true);$('confirmSummary').textContent=event.outcome==='extra_confirmation'?'Extra approval · '+money(event.cart.total):'Review · '+money(event.cart.total);$('confirmYes').textContent=event.outcome==='extra_confirmation'?'Confirm again':'Confirm order'}if(event.order?.ok&&event.order.order_id){invalidatePreview();trackingMessage=el('p','preview','Tracking order…');agent.content.append(trackingMessage);track(event.order.order_id)}if(event.meta)agent.content.append(el('small','muted',event.meta.model));if(event.voice_reply_id||window.speechSynthesis)addSpeakButton(event,agent.content);}scroll()})}catch(e){agent.body.textContent='Could not finish: '+e.message}finally{busy=false;$('send').disabled=false;$('voice').disabled=false;try{renderCart(await api('/api/cart'))}catch{}scroll();$('message').focus()}}
+$('chatForm').onsubmit=e=>{e.preventDefault();if(busy||cartEditing||voiceBusy)return;const text=$('message').value;$('message').value='';$('message').style.height='auto';send(text)};
 $('message').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('chatForm').requestSubmit()}};
 $('confirmYes').onclick=()=>send($('confirmYes').textContent==='Confirm again'?'confirm again':'yes');$('confirmNo').onclick=()=>send('no');
 const prompts=[['₹','Something spicy under ₹300'],['✳','A light meal under ₹350'],['◷','Food arriving within 30 minutes'],['Ⅱ','A meal for two under ₹500']];
@@ -128,5 +129,87 @@ $('closeModal').onclick=()=>$('modal').close();
 $('ordersBtn').onclick=async()=>{const b=modal('Order history');try{const orders=await api('/api/orders');if(!orders.length)b.append(el('p','muted','No orders yet.'));orders.forEach(o=>{const r=el('div','history-row'),left=el('div');left.append(el('strong','',o.order_id),el('div','muted',label(o.status)+' · '+money(o.total)));const bt=el('button','outline','Track');bt.onclick=()=>{$('modal').close();track(o.order_id)};r.append(left,bt);b.append(r)})}catch(e){b.append(el('p','error',e.message))}};
 $('mcpBtn').onclick=()=>{const b=modal('Connect your AI assistant');b.append(el('p','muted','Use a remote Streamable HTTP MCP client with this endpoint and Authorization header. Your token is private.'));const pre=el('pre','',location.origin+'/mcp');b.append(pre);const cp=el('button','outline','Copy bearer token');cp.onclick=async()=>{try{await navigator.clipboard.writeText(token);toast('Private token copied')}catch{toast('Clipboard unavailable')}};b.append(cp,el('p','muted','Set Authorization: Bearer YOUR_TOKEN in MCP Inspector or a compatible client. Token expires in 14 days.'))};
 $('profileBtn').onclick=()=>{if(!profile){$('authScreen').scrollIntoView();return}const b=modal('Food profile'),form=el('form');const fields=$('prefs').cloneNode(true);fields.removeAttribute('id');fields.querySelector('#locationBtn').remove();fields.querySelector('#locationNote').remove();form.append(fields);const save=el('button','primary','Save preferences');save.type='submit';form.append(save);b.append(form);populate(form,profile);form.onsubmit=async e=>{e.preventDefault();try{profile=await api('/api/profile','PUT',{...profile,...profileFrom(form)});renderProfile();renderCart(await api('/api/cart'));invalidatePreview();$('modal').close();toast('Preferences updated. Review the cart before ordering.')}catch(e){toast(e.message)}}};
-$('voice').onclick=()=>{const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Recognition)return toast('Voice input not supported in this browser');const r=new Recognition();r.lang='en-IN';r.onresult=e=>{$('message').value=e.results[0][0].transcript;$('message').focus()};r.onerror=()=>toast('Voice input unavailable');r.start();toast('Listening…')};
+function setVoiceStatus(text,active=false){$('voiceStatus').textContent=text;$('voiceStatus').classList.toggle('recording',active)}
+function insertTranscript(text){
+  const input=$('message');input.value=(input.value?input.value.trim()+' ':'')+text.trim();
+  input.dispatchEvent(new Event('input'));input.focus();
+}
+function stopMic(){
+  clearTimeout(recordTimer);recordTimer=null;
+  micStream?.getTracks().forEach(t=>t.stop());micStream=null;
+}
+function resetRecord(){
+  stopMic();recorder=null;voiceBusy=false;$('voice').disabled=busy;$('voice').textContent='🎙';
+  $('voice').setAttribute('aria-pressed','false');$('voice').setAttribute('aria-label','Record a voice request');
+  $('send').disabled=busy||cartEditing;
+}
+function browserRecognition(){
+  const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!Recognition)return toast('Voice input is not available in this browser. Type your request instead.');
+  const r=new Recognition();r.lang='en-IN';r.interimResults=false;
+  voiceBusy=true;$('voice').disabled=true;$('send').disabled=true;
+  r.onresult=e=>{insertTranscript(e.results[0][0].transcript);setVoiceStatus('Transcript ready. Review it before sending.')};
+  r.onerror=()=>setVoiceStatus('Browser recognition unavailable. You can type instead.');
+  r.onend=()=>resetRecord();
+  try{r.start();setVoiceStatus('Listening…',true)}catch{resetRecord();toast('Could not start voice input')}
+}
+async function recordVoice(){
+  if(recorder?.state==='recording'){recorder.stop();return}
+  if(busy||cartEditing||voiceBusy||!token)return;
+  if(!voiceCfg.enabled){browserRecognition();return}
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast('Microphone recording is unavailable. Please type your request.');return}
+  voiceBusy=true;$('voice').disabled=true;$('send').disabled=true;stopPlayback();
+  setVoiceStatus('Waiting for microphone permission…');
+  try{
+    micStream=await navigator.mediaDevices.getUserMedia({audio:true});
+    const formats=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'];
+    const mime=formats.find(f=>MediaRecorder.isTypeSupported(f));
+    recorder=mime?new MediaRecorder(micStream,{mimeType:mime}):new MediaRecorder(micStream);
+    const active=recorder,chunks=[];
+    active.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};
+    active.onerror=()=>{resetRecord();setVoiceStatus('Recording failed. Please try again or type.')};
+    active.onstop=async()=>{
+      stopMic();$('voice').disabled=true;setVoiceStatus('Transcribing with Sarvam…',true);
+      const blob=new Blob(chunks,{type:active.mimeType||'audio/webm'});
+      try{
+        if(!blob.size||blob.size>voiceCfg.max_audio_bytes)throw Error('Recording is empty or too large.');
+        const response=await fetch('/api/voice/transcribe',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':blob.type},body:blob});
+        const data=await response.json();if(!response.ok)throw Error(typeof data.detail==='string'?data.detail:'Transcription failed.');
+        insertTranscript(data.transcript);setVoiceStatus('Sarvam transcript ready · Review numbers, allergens and quantities before sending.');
+      }catch(e){setVoiceStatus(e.message+' Type your request instead.')}
+      finally{resetRecord()}
+    };
+    active.start();$('voice').disabled=false;$('voice').textContent='■';$('voice').setAttribute('aria-pressed','true');$('voice').setAttribute('aria-label','Stop recording');
+    setVoiceStatus('Recording… tap stop when finished (max '+voiceCfg.max_seconds+'s).',true);
+    recordTimer=setTimeout(()=>{if(active.state==='recording')active.stop()},voiceCfg.max_seconds*1000);
+  }catch(e){resetRecord();setVoiceStatus('Microphone permission unavailable. Please type instead.')}
+}
+$('voice').onclick=recordVoice;
+function stopPlayback(){
+  if(playing){playing.pause();playing.remove();playing=null}
+  if(audioUrl){URL.revokeObjectURL(audioUrl);audioUrl=null}
+  if(window.speechSynthesis)window.speechSynthesis.cancel();
+  if(speakingButton){speakingButton.disabled=false;speakingButton.textContent='▶ Listen';speakingButton=null}
+}
+function addSpeakButton(event,container){
+  if(!voiceCfg.enabled&&!window.speechSynthesis)return;
+  const b=el('button','listen-reply','▶ Listen');b.type='button';b.setAttribute('aria-label','Read Genie reply aloud');
+  b.onclick=async()=>{
+    if(speakingButton===b){stopPlayback();return}
+    stopPlayback();speakingButton=b;b.textContent='■ Stop';
+    if(!voiceCfg.enabled){
+      const u=new SpeechSynthesisUtterance(event.reply);u.lang='en-IN';u.onend=()=>{if(speakingButton===b)stopPlayback()};u.onerror=()=>{if(speakingButton===b)stopPlayback()};window.speechSynthesis.speak(u);return
+    }
+    try{
+      const response=await fetch('/api/voice/synthesize',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({reply_id:event.voice_reply_id})});
+      if(!response.ok){const data=await response.json();throw Error(typeof data.detail==='string'?data.detail:'Spoken reply unavailable')}
+      const audio=await response.blob();if(speakingButton!==b)return;
+      audioUrl=URL.createObjectURL(audio);playing=new Audio(audioUrl);playing.controls=true;playing.className="reply-audio";container.append(playing);
+      playing.onended=()=>{if(speakingButton===b)stopPlayback()};playing.onerror=()=>{if(speakingButton===b){stopPlayback();toast('Audio playback failed')}};
+      try{await playing.play()}catch{toast("Tap play on the audio control to listen.")}
+    }catch(e){if(speakingButton===b){stopPlayback();toast(e.message+'; the full reply is still visible.')}}
+  };container.append(b)
+}
+window.addEventListener('pagehide',()=>{if(recorder){recorder.onstop=null;if(recorder.state==='recording')recorder.stop()}stopMic();stopPlayback()});
+
 (async()=>{try{catalog=await api('/api/catalog');populate();$('health').textContent='System online';if(token){try{await enter()}catch{sessionStorage.removeItem('twiggy_token');token=null}}}catch(e){$('health').textContent='Unavailable';$('authError').textContent='Cannot connect to the commerce service.'}})();

@@ -177,3 +177,12 @@ dialog{width:min(94vw,520px);border:1px solid var(--line);border-radius:18px;pad
 .lab-link,.lab-side{text-decoration:none;white-space:nowrap}
 @media(max-width:580px){.topbar .lab-link{font-size:10px;padding:7px 8px}.topbar .connection{display:none}}
 @media(max-width:700px){body:has(#workspace:not(.hidden)) .topbar .lab-link{display:none}}
+
+/* Optional voice controls reuse the calm chat palette. */
+.voice-status{font-size:10px;color:#81766a;text-align:center;padding:6px 16px 0;line-height:1.4}
+.voice-status.recording{color:#ad4911;font-weight:700}
+.voice[aria-pressed="true"]{background:#fff0e6;color:#bd4312;box-shadow:0 0 0 3px #f5d2bb}
+.listen-reply{display:inline-flex;align-items:center;margin:8px 0 0 10px;border:1px solid var(--line);background:transparent;color:#795b45;border-radius:20px;padding:5px 10px;font-size:11px;font-weight:650}
+.listen-reply:hover{background:var(--peach);border-color:#efc2a1}
+
+.reply-audio{display:block;width:min(100%,320px);height:36px;margin:8px 0}

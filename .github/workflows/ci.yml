@@ -9,7 +9,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - run: python -m unittest tests.test_security tests.test_safety_lab -v
+      - run: python -m unittest tests.test_security tests.test_safety_lab tests.test_voice -v
       - run: python evals/run_evals.py
       - run: python evals/run_recovery.py
       - run: python evals/run_unseen.py --require-pass

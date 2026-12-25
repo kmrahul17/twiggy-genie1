@@ -56,7 +56,7 @@ Auth is bearer-token based, not interactive OAuth registration; a compatible rea
 - M5: authoritative diet/allergen/availability/ETA/budget checks at mutation, preview and transaction commit. Raw restaurant descriptions never reach the model/client; generated descriptions only name cuisine/city. Genie asks twice for totals above ₹2,000 or default budget. External MCP clients are required to obtain explicit user approval; the server can validate tokens and approval flags but cannot independently prove a human read a third-party assistant's UI.
 - M6: 40-intent end-to-end evaluator with fresh test tokens, actual MCP client calls and state assertions, normal confirmation follow-ups, latency/cost/tool-call metrics. See below.
 
-Bonus: order-history memory and reordering with new validation; live SSE order status both in chat and cart; optional browser speech-to-text (browser-dependent, no speech synthesis). No unsupported feature claims.
+Bonus: order-history memory and reordering with new validation; live SSE order status both in chat and cart; optional Sarvam-backed voice input + read-aloud English replies; common Roman-Hindi/Hinglish intents normalized into the same planner. Browser speech recognition and speech synthesis are fallback capabilities when Sarvam is not configured. Voice adapter tests use mocked provider responses; real provider verification requires the deployed key and a microphone. No unsupported feature claims.
 
 ## Interactive Safety Lab
 
@@ -68,7 +68,7 @@ Open `/lab` from the public landing page or the workspace. Judges can run ten fi
 python evals/run_evals.py
 python evals/run_recovery.py
 python evals/run_unseen.py --require-pass
-python -m unittest tests.test_security tests.test_safety_lab -v
+python -m unittest tests.test_security tests.test_safety_lab tests.test_voice -v
 node --check web/app.js
 node --check web/lab.js
 # Optional real browser smoke test (install playwright and compatible Chromium):
@@ -76,9 +76,9 @@ pip install playwright
 python tests/browser_smoke.py
 ```
 
-The eval script uses an isolated in-memory database; it never orders for real. The test suite launches a separate local server and checks the actual MCP handshake, auth, original IDs, diet, allergens, closed restaurants, cart isolation, confirmation ownership/staleness/replay/race, budget, injected data, multi-turn checkout, and recommendation selection, replacement and stale/cross-user rejection. The thirteen MCP/security integration groups, two additional Safety Lab API groups and one semantic-enrichment unit test passed locally. The MCP/security groups include all eight real dataset injection descriptions, combined allergy expressions, search sorting and unavailable-item recovery. Browser smoke requires a real Chromium binary (set CHROMIUM_PATH if needed). The available execution environment lacked its browser binary, so browser smoke was not verified there.
+The eval script uses an isolated in-memory database; it never orders for real. The test suite launches a separate local server and checks the actual MCP handshake, auth, original IDs, diet, allergens, closed restaurants, cart isolation, confirmation ownership/staleness/replay/race, budget, injected data, multi-turn checkout, and recommendation selection, replacement and stale/cross-user rejection. The fourteen MCP/security integration groups, two Safety Lab API groups, one semantic-enrichment unit test and five voice/Hinglish tests passed locally (22 total). The MCP/security groups include all eight real dataset injection descriptions, combined allergy expressions, search sorting and unavailable-item recovery. Browser smoke requires a real Chromium binary (set CHROMIUM_PATH if needed). The available execution environment lacked its browser binary, so browser smoke was not verified there.
 
-Latest measured run (strict evaluation): **34/40 (85.0%)**, **0 constraint violations**, **3.77 average tool calls**, **226.04 ms average local end-to-end latency**, **$0 model cost**. See `evals/report.json` for the latest locally measured results, including each case and failed checks. Deterministic planner mode has no paid model calls, so its measured model cost is $0; this is not a claim about hosting cost or Groq pricing. Latency is local in-process end-to-end, not public-network latency.
+Latest measured run (strict evaluation): **34/40 (85.0%)**, **0 constraint violations**, **3.77 average tool calls**, **260.76 ms average local end-to-end latency**, **$0 model cost**. See `evals/report.json` for the latest locally measured results, including each case and failed checks. Deterministic planner mode has no paid model calls, so its measured model cost is $0; this is not a claim about hosting cost or Groq pricing. Latency is local in-process end-to-end, not public-network latency.
 
 ### Why six strict cases are blocked — and how Genie recovers
 
@@ -103,6 +103,16 @@ The concrete failure: “order chilli paneer,” followed by “make it two, no 
 
 The live public deployment before this update answered an external authenticated Streamable HTTP wire probe: initialize negotiated protocol 2025-03-26, all eight tools were listed, and a bounded peanut-free vegetarian search returned four matches. This was a direct JSON-RPC HTTP probe, not a Claude Desktop session. A separate live request through Groq (openai/gpt-oss-20b) confirmed real provider token usage and safe generic Jain/gluten-free alternatives, but its initial search was overconstrained. The post-fix semantic merge ignores invented dish/cuisine fields; that merge is tested locally with a representative provider response, not yet verified on the new live deployment. The official SDK TCP integration suite is separately run locally.
 
+## Optional multilingual voice and Hinglish
+
+Set `SARVAM_API_KEY` as a private environment variable in Render (never in the repo or browser). Genie uses the documented [Saaras REST API](https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/rest-api) (`saaras:v4`, `mode=translate`) to translate short multilingual microphone recordings into English. The mic stops after 25 seconds; the server accepts a bounded 2 MiB audio body. The transcript appears in the editable composer and **does not automatically submit a message or confirm an order**. Check quantities, allergens and numbers before clicking Send. The backend calls [Bulbul REST TTS](https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/rest-api) (`bulbul:v3`, shubh, en-IN) when the user clicks Listen on a generated reply. Replies remain in English. No voice cloning or raw audio persistence. Sarvam receives audio or the requested reply text; text-only chat remains available. Browser microphone permission is required.
+
+Both voice endpoints require the existing user's bearer token. Synthesis accepts only a server-issued ID of one of that user's six recent replies, not arbitrary client-supplied text. Voice has an eight-request/minute per-user cap and a configurable global `SARVAM_MAX_DAILY_CALLS` cap (default 150, in-memory, resets on worker restart or UTC day change). This is a demo quota, not a billing guarantee; monitor Sarvam credits and use a provider spending limit if available. Missing keys and provider errors leave the text workflow usable. With no Sarvam key, browser speech capabilities are used where supported. Typed Roman-Hindi is a bounded phrase normalizer, not a general translation model; unknown exclusions and unsupported allergy labels ask/refuse instead of guessing.
+
+Example prompts: “Mujhe 300 rupaye ke andar teekha veg khana chahiye bina moongfali”, “do kar do, bina doodh”, “order mat karo”. The user can speak Hindi, Telugu, or English and review the English transcript; the same tools, cart rules and double confirmation apply. Indic-script typing is not claimed; use voice or typed English/Hinglish.
+
+Tests: `python -m unittest tests.test_voice -v` (mocked provider contracts, auth, upload bounds, quotas, isolated replies, transcript-only behavior and phrase normalization). The local security suite also exercises Hinglish through actual MCP calls. Do not claim the real provider has been tested before configuring the key and testing audio.
+
 ## Deployment (requires your hosting account)
 
 Use an always-on Docker-capable service with a persistent disk (e.g. Render/Railway), not a static-only hosting plan. This repository includes a Dockerfile and CI workflow. Configure:
@@ -112,6 +122,7 @@ Use an always-on Docker-capable service with a persistent disk (e.g. Render/Rail
 - `ORDER_STEP_SECONDS=12`
 - `PORT` supplied by host, or 8000
 - Optional `GROQ_API_KEY` and `GROQ_MODEL` as server-side secrets; never commit or expose.
+- Optional `SARVAM_API_KEY` and `SARVAM_MAX_DAILY_CALLS` for speech.
 
 Use a single application worker with SQLite. Configure health check /health. Make sure the public service stays online through January 31; avoid a free service that sleeps or erases state. Confirm `/health`, web demo, eval token and `scripts/mcp_probe.py` against the live HTTPS URL before submission. The public repo must be created after the contest unlock. No submission has been made.
 
