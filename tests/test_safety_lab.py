@@ -23,7 +23,11 @@ class SafetyLab(unittest.TestCase):
         self.assertEqual({s["id"] for s in meta["scenarios"]},set(SCENARIOS))
         self.assertEqual(meta["reports"]["strict"]["cases"],40)
         self.assertEqual(meta["reports"]["recovery"]["cases"],6)
-        self.assertEqual(meta["reports"]["unseen"]["cases"],10)
+        expanded=meta["reports"]["unseen"]
+        baseline=meta["reports"]["unseen_baseline"]
+        self.assertEqual(expanded["cases"],15)
+        self.assertEqual(len(expanded["results"]),expanded["cases"])
+        self.assertTrue({r["name"] for r in baseline["results"]}<={r["name"] for r in expanded["results"]})
         self.assertEqual(meta["reports"]["unseen_baseline"]["cases"],10)
         self.assertIn("Recorded",meta["scope"])
     def test_live_tests_and_isolation(self):

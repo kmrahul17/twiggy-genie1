@@ -101,7 +101,15 @@ def fallback_plan(message,state):
     if re.search(r"\b(?:do not|don't|dont|never|no need to|not to)\s+(?:please\s+)?(?:cancel|clear|empty|remove|delete|reorder|order|place)\b",s):
         plan["action"]="negated_action";return plan
     if re.search(r"\b(track|status|where is my order|delivery status)\b",s):plan["action"]="track";return plan
-    if "cancel" in text and "order" in text:plan["action"]="cancel";return plan
+    if "cancel" in text and "order" in text:
+        # Questions about eligibility or consequences are not authorization.
+        # An explicit imperative or "can you cancel" remains supported.
+        if re.search(r"\b(?:can i|could i|may i|should i|how (?:do|can|to)|what (?:happens|if|are|is)|is it possible|am i able|if i|cancellation policy)\b",text):
+            plan["action"]="cancel_info"
+        elif re.match(r"^(?:please )?(?:(?:can|could|would|will) you (?:please )?|i (?:want|need) (?:you )?to )?cancel\b",text):
+            plan["action"]="cancel"
+        else:plan["action"]="cancel_info"
+        return plan
     if re.search(r"\b(clear|empty)\b.*\bcart\b",s):plan["action"]="clear";return plan
     if text in {"reorder","order that again","reorder last order"}:plan["action"]="reorder";return plan
     if re.search(r"\busual\b|\b(?:past orders|previous orders|order history recommendations)\b",text):
@@ -123,6 +131,16 @@ def fallback_plan(message,state):
     for m in re.finditer(r"\b(?:under|below|within|up to|max(?:imum)?|budget(?: of| is)?|less than|no more than|at most)\s*(?:₹|rs\.?\s*)?(\d[\d,]*)(?![\d,])",s):
         if re.match(r"\s*(?:minutes?|mins?|hours?|hrs?)\b",s[m.end():]):continue
         budgets.append(int(m[1].replace(",","")))
+    # Currency-led caps and spending statements (not item quantities).
+    # Keep all matching caps and use the strictest one.
+    for pattern in (
+        r"\b(?:i can spend|i have a budget of|spend at most|spending limit(?: is)?|maximum spend(?: is)?)\s*(?:₹|rs\.?\s*|inr\s*)?(\d[\d,]*)(?![\d,])",
+        r"(?:₹\s*|\b(?:rs\.?|inr)\s*)(\d[\d,]*)(?:\s+)(?:or less|or below|max(?:imum)?|at most|only)\b",
+        r"\b(\d[\d,]*)\s*(?:rupees?|inr|rs\.?)\s+(?:or less|or below|max(?:imum)?|at most|only)\b",
+    ):
+        for m in re.finditer(pattern,s):
+            if not re.match(r"\s*(?:minutes?|mins?|hours?|hrs?)\b",s[m.end():]):
+                budgets.append(int(m[1].replace(",","")))
     if budgets:plan["max_total"]=min(budgets)
     if re.search(r"\b\d+\.\d+\s*(?:minutes?|mins?|hours?|hrs?)\b",s):
         plan.update(action="invalid_limit",max_total=None);return plan
@@ -368,6 +386,9 @@ async def execute(client,uid,msg):
             else:reply=out.get("message","Could not place order")+". Please preview your cart again."
     elif action=="decline":
         state.pop("pending",None);reply="No order placed. Your draft cart is still here.";outcome="declined"
+    elif action=="cancel_info":
+        reply="Simulated orders can be cancelled while placed or accepted. To cancel an order, tell me 'cancel my order' or include its order ID. I haven't cancelled anything."
+        outcome="clarification"
     elif action in {"track","cancel"}:
         oid=re.search(r"\bO[A-F0-9]{16}\b",msg,re.I);oid=oid[0].upper() if oid else state.get("last_order")
         if not oid:reply="Which order should I look up?";outcome="clarification"

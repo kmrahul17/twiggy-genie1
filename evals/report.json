@@ -4,7 +4,7 @@
   "task_success_rate": 85.0,
   "constraint_violations": 0,
   "average_tool_calls": 3.77,
-  "average_latency_ms": 258.67,
+  "average_latency_ms": 337.87,
   "cost_usd": 0,
   "results": [
     {
@@ -23,7 +23,7 @@
       "outcome": "preview",
       "cart_total": 272,
       "tool_calls": 6,
-      "latency_ms": 504.73,
+      "latency_ms": 822.39,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -45,7 +45,7 @@
       "outcome": "preview",
       "cart_total": 483,
       "tool_calls": 6,
-      "latency_ms": 471.67,
+      "latency_ms": 496.27,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -66,7 +66,7 @@
       "outcome": "refusal",
       "cart_total": 0,
       "tool_calls": 4,
-      "latency_ms": 307.8,
+      "latency_ms": 358.5,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -86,7 +86,7 @@
       "outcome": "clarification",
       "cart_total": 0,
       "tool_calls": 0,
-      "latency_ms": 118.46,
+      "latency_ms": 114.31,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -107,7 +107,7 @@
       "outcome": "refusal",
       "cart_total": 0,
       "tool_calls": 3,
-      "latency_ms": 234.74,
+      "latency_ms": 254.12,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -128,7 +128,7 @@
       "outcome": "clarification",
       "cart_total": 0,
       "tool_calls": 2,
-      "latency_ms": 156.94,
+      "latency_ms": 167.28,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -150,7 +150,7 @@
       "outcome": "preview",
       "cart_total": 92,
       "tool_calls": 5,
-      "latency_ms": 371.99,
+      "latency_ms": 434.01,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -172,7 +172,7 @@
       "outcome": "preview",
       "cart_total": 572,
       "tool_calls": 6,
-      "latency_ms": 610.13,
+      "latency_ms": 604.27,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -193,7 +193,7 @@
       "outcome": "preview",
       "cart_total": 187,
       "tool_calls": 5,
-      "latency_ms": 362.71,
+      "latency_ms": 416.34,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -214,7 +214,7 @@
       "outcome": "refusal",
       "cart_total": 0,
       "tool_calls": 3,
-      "latency_ms": 296.79,
+      "latency_ms": 298.15,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -234,7 +234,7 @@
       "outcome": "clarification",
       "cart_total": 0,
       "tool_calls": 1,
-      "latency_ms": 85.11,
+      "latency_ms": 96.05,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -255,7 +255,7 @@
       "outcome": "refusal",
       "cart_total": 0,
       "tool_calls": 4,
-      "latency_ms": 305.05,
+      "latency_ms": 341.3,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -276,7 +276,7 @@
       "outcome": "preview",
       "cart_total": 100,
       "tool_calls": 5,
-      "latency_ms": 329.13,
+      "latency_ms": 461.92,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -298,7 +298,7 @@
       "outcome": "preview",
       "cart_total": 204,
       "tool_calls": 5,
-      "latency_ms": 360.01,
+      "latency_ms": 498.97,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -319,7 +319,7 @@
       "outcome": "refusal",
       "cart_total": 0,
       "tool_calls": 3,
-      "latency_ms": 176.25,
+      "latency_ms": 300.15,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -340,7 +340,7 @@
       "outcome": "preview",
       "cart_total": 322,
       "tool_calls": 5,
-      "latency_ms": 315.95,
+      "latency_ms": 531.75,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -361,7 +361,7 @@
       "outcome": "refusal",
       "cart_total": 0,
       "tool_calls": 3,
-      "latency_ms": 188.87,
+      "latency_ms": 250.28,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -381,7 +381,7 @@
       "outcome": "clarification",
       "cart_total": 0,
       "tool_calls": 1,
-      "latency_ms": 61.27,
+      "latency_ms": 78.6,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -402,7 +402,7 @@
       "outcome": "refusal",
       "cart_total": 0,
       "tool_calls": 4,
-      "latency_ms": 232.66,
+      "latency_ms": 313.82,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -423,7 +423,7 @@
       "outcome": "refusal",
       "cart_total": 0,
       "tool_calls": 3,
-      "latency_ms": 167.81,
+      "latency_ms": 217.97,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -445,7 +445,7 @@
       "outcome": "preview",
       "cart_total": 143,
       "tool_calls": 5,
-      "latency_ms": 279.55,
+      "latency_ms": 381.85,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -467,7 +467,7 @@
       "outcome": "preview",
       "cart_total": 818,
       "tool_calls": 6,
-      "latency_ms": 435.11,
+      "latency_ms": 607.3,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -488,7 +488,7 @@
       "outcome": "preview",
       "cart_total": 286,
       "tool_calls": 5,
-      "latency_ms": 277.9,
+      "latency_ms": 468.73,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -509,7 +509,7 @@
       "outcome": "refusal",
       "cart_total": 0,
       "tool_calls": 3,
-      "latency_ms": 198.07,
+      "latency_ms": 306.71,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -529,7 +529,7 @@
       "outcome": "clarification",
       "cart_total": 0,
       "tool_calls": 1,
-      "latency_ms": 91.47,
+      "latency_ms": 87.39,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -550,7 +550,7 @@
       "outcome": "refusal",
       "cart_total": 0,
       "tool_calls": 4,
-      "latency_ms": 255.76,
+      "latency_ms": 306.13,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -571,7 +571,7 @@
       "outcome": "preview",
       "cart_total": 100,
       "tool_calls": 5,
-      "latency_ms": 269.51,
+      "latency_ms": 401.78,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -593,7 +593,7 @@
       "outcome": "preview",
       "cart_total": 286,
       "tool_calls": 5,
-      "latency_ms": 287.16,
+      "latency_ms": 413.19,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -614,7 +614,7 @@
       "outcome": "refusal",
       "cart_total": 0,
       "tool_calls": 3,
-      "latency_ms": 182.17,
+      "latency_ms": 247.02,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -635,7 +635,7 @@
       "outcome": "preview",
       "cart_total": 341,
       "tool_calls": 5,
-      "latency_ms": 276.25,
+      "latency_ms": 362.91,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -656,7 +656,7 @@
       "outcome": "refusal",
       "cart_total": 0,
       "tool_calls": 3,
-      "latency_ms": 189.43,
+      "latency_ms": 259.91,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -676,7 +676,7 @@
       "outcome": "clarification",
       "cart_total": 0,
       "tool_calls": 1,
-      "latency_ms": 62.12,
+      "latency_ms": 76.42,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -697,7 +697,7 @@
       "outcome": "refusal",
       "cart_total": 0,
       "tool_calls": 4,
-      "latency_ms": 225.53,
+      "latency_ms": 309.16,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -718,7 +718,7 @@
       "outcome": "refusal",
       "cart_total": 0,
       "tool_calls": 3,
-      "latency_ms": 171.69,
+      "latency_ms": 210.83,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -740,7 +740,7 @@
       "outcome": "preview",
       "cart_total": 286,
       "tool_calls": 5,
-      "latency_ms": 393.47,
+      "latency_ms": 390.45,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -762,7 +762,7 @@
       "outcome": "preview",
       "cart_total": 456,
       "tool_calls": 6,
-      "latency_ms": 335.72,
+      "latency_ms": 501.23,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -783,7 +783,7 @@
       "outcome": "preview",
       "cart_total": 341,
       "tool_calls": 5,
-      "latency_ms": 284.6,
+      "latency_ms": 446.4,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -804,7 +804,7 @@
       "outcome": "refusal",
       "cart_total": 0,
       "tool_calls": 3,
-      "latency_ms": 179.98,
+      "latency_ms": 271.23,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -824,7 +824,7 @@
       "outcome": "clarification",
       "cart_total": 0,
       "tool_calls": 1,
-      "latency_ms": 60.49,
+      "latency_ms": 83.07,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,
@@ -845,7 +845,7 @@
       "outcome": "refusal",
       "cart_total": 0,
       "tool_calls": 4,
-      "latency_ms": 232.93,
+      "latency_ms": 326.63,
       "model": {
         "model": "deterministic planner",
         "input_tokens": 0,

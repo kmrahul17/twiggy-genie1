@@ -1,7 +1,7 @@
 {
   "scope": "Unseen local multi-turn regression suite; deterministic planner; separate from official 40 intents",
-  "cases": 10,
-  "passed": 10,
+  "cases": 15,
+  "passed": 15,
   "results": [
     {
       "name": "Quantity edit respects newly supplied allergy",
@@ -27,7 +27,7 @@
         "Dish conflicts with your dietary or allergen restrictions",
         "There is no pending order preview. What would you like to order?"
       ],
-      "latency_ms": 846.29
+      "latency_ms": 559.4
     },
     {
       "name": "Quantity edit respects new spending cap",
@@ -53,7 +53,7 @@
         "Cart exceeds the requested total",
         "There is no pending order preview. What would you like to order?"
       ],
-      "latency_ms": 899.67
+      "latency_ms": 528.19
     },
     {
       "name": "Named swap selects requested replacement",
@@ -75,7 +75,7 @@
         "I selected Chilli Paneer from Dragon Hub 67. Your cart is ready: ₹409, estimated 51 minutes. Shall I place this order? Nothing has been ordered yet.",
         "Your cart is ready: ₹343, estimated 52 minutes. Shall I place this order? Nothing has been ordered yet."
       ],
-      "latency_ms": 871.9
+      "latency_ms": 499.53
     },
     {
       "name": "Named swap respects new restriction",
@@ -100,7 +100,7 @@
         "No replacement matches your requested dish and restrictions. Your existing draft was not changed.",
         "There is no pending order preview. What would you like to order?"
       ],
-      "latency_ms": 832.03
+      "latency_ms": 544.07
     },
     {
       "name": "Dish search does not match restaurant name only",
@@ -120,7 +120,7 @@
       "replies": [
         "Here are matching dishes. Choose one to add to your cart, or tell me what else you would like."
       ],
-      "latency_ms": 320.75
+      "latency_ms": 197.11
     },
     {
       "name": "Quantity parsed for arbitrary catalogue dish",
@@ -139,7 +139,7 @@
       "replies": [
         "I selected Gulab Jamun (Regular) from Dosa Junction 7. Your cart is ready: ₹296, estimated 28 minutes. Shall I place this order? Nothing has been ordered yet."
       ],
-      "latency_ms": 520.93
+      "latency_ms": 314.96
     },
     {
       "name": "Unknown allergy fails closed",
@@ -161,7 +161,7 @@
         "I can't verify that allergy using this catalogue's seven allergen labels. I won't add or order anything based on an unverified allergy. Please check with the restaurant. Clear the draft to start a different request.",
         "There is no pending order preview. What would you like to order?"
       ],
-      "latency_ms": 216.52
+      "latency_ms": 213.68
     },
     {
       "name": "Negated cancellation never cancels",
@@ -183,10 +183,10 @@
       ],
       "replies": [
         "I selected Idli Sambar (Combo) from Chaat Hub 1. Your cart is ready: ₹343, estimated 52 minutes. Shall I place this order? Nothing has been ordered yet.",
-        "Order OCFDBA601AE7DF793 placed! Total ₹343. I’ll track it here.",
+        "Order O8C97486B6A01866D placed! Total ₹343. I’ll track it here.",
         "Understood. I won't make that change."
       ],
-      "latency_ms": 449.02
+      "latency_ms": 514.83
     },
     {
       "name": "Negated cart clear preserves draft",
@@ -208,7 +208,120 @@
         "I selected Idli Sambar (Combo) from Chaat Hub 1. Your cart is ready: ₹343, estimated 52 minutes. Shall I place this order? Nothing has been ordered yet.",
         "Understood. I won't make that change."
       ],
-      "latency_ms": 444.87
+      "latency_ms": 363.92
+    },
+    {
+      "name": "Informational cancellation question does not cancel",
+      "messages": [
+        "order idli sambar",
+        "yes",
+        "can I cancel my order?",
+        "what happens if I cancel my order?"
+      ],
+      "passed": true,
+      "checks": {
+        "placed": true,
+        "questions answered": true,
+        "no cancellation tool": true,
+        "order retained": true
+      },
+      "outcomes": [
+        "preview",
+        "placed",
+        "clarification",
+        "clarification"
+      ],
+      "replies": [
+        "I selected Idli Sambar (Combo) from Chaat Hub 1. Your cart is ready: ₹343, estimated 52 minutes. Shall I place this order? Nothing has been ordered yet.",
+        "Order O3D3475F0BEAFFF1A placed! Total ₹343. I’ll track it here.",
+        "Simulated orders can be cancelled while placed or accepted. To cancel an order, tell me 'cancel my order' or include its order ID. I haven't cancelled anything.",
+        "Simulated orders can be cancelled while placed or accepted. To cancel an order, tell me 'cancel my order' or include its order ID. I haven't cancelled anything."
+      ],
+      "latency_ms": 540.89
+    },
+    {
+      "name": "Explicit cancellation still works",
+      "messages": [
+        "order idli sambar",
+        "yes",
+        "cancel my order"
+      ],
+      "passed": true,
+      "checks": {
+        "placed": true,
+        "cancelled": true
+      },
+      "outcomes": [
+        "preview",
+        "placed",
+        "tracking"
+      ],
+      "replies": [
+        "I selected Idli Sambar (Combo) from Chaat Hub 1. Your cart is ready: ₹343, estimated 52 minutes. Shall I place this order? Nothing has been ordered yet.",
+        "Order OB2DCC46A0B6C73D9 placed! Total ₹343. I’ll track it here.",
+        "Order OB2DCC46A0B6C73D9: Cancelled."
+      ],
+      "latency_ms": 457.94
+    },
+    {
+      "name": "Explicit budget wording: order spicy food for ₹250 or less",
+      "messages": [
+        "order spicy food for ₹250 or less"
+      ],
+      "passed": true,
+      "checks": {
+        "draft exists": true,
+        "cap persisted": true,
+        "total within cap": true,
+        "no order": true
+      },
+      "outcomes": [
+        "preview"
+      ],
+      "replies": [
+        "I selected Pav Bhaji (Large) from Royal Darbar 61. Your cart is ready: ₹114, estimated 43 minutes. Shall I place this order? Nothing has been ordered yet."
+      ],
+      "latency_ms": 300.5
+    },
+    {
+      "name": "Explicit budget wording: I can spend 250 rupees on spicy food",
+      "messages": [
+        "I can spend 250 rupees on spicy food"
+      ],
+      "passed": true,
+      "checks": {
+        "draft exists": true,
+        "cap persisted": true,
+        "total within cap": true,
+        "no order": true
+      },
+      "outcomes": [
+        "preview"
+      ],
+      "replies": [
+        "I selected Pav Bhaji (Large) from Royal Darbar 61. Your cart is ready: ₹114, estimated 43 minutes. Shall I place this order? Nothing has been ordered yet."
+      ],
+      "latency_ms": 276.99
+    },
+    {
+      "name": "Explicit budget wording: a vegetarian meal, 250 rupees max",
+      "messages": [
+        "a vegetarian meal, 250 rupees max"
+      ],
+      "passed": true,
+      "checks": {
+        "draft exists": true,
+        "cap persisted": true,
+        "total within cap": true,
+        "no order": true
+      },
+      "outcomes": [
+        "preview"
+      ],
+      "replies": [
+        "I selected Dabeli (Large) from Urban Junction 109. Your cart is ready: ₹92, estimated 23 minutes. Shall I place this order? Nothing has been ordered yet."
+      ],
+      "latency_ms": 309.74
     },
     {
       "name": "Refinement cannot loosen saved vegetarian diet",
@@ -229,7 +342,7 @@
         "I couldn't find an exact dish matching your city, saved diet, allergens, budget and delivery constraints. These are alternatives, not the requested dish. Choose one if you'd like to change your meal; the original quantity and safety limits still apply. Nothing has been added.",
         "Choose an offered dish first (for example, 'first one'). I will show a fresh order preview before checkout."
       ],
-      "latency_ms": 345.95
+      "latency_ms": 368.52
     }
   ]
 }

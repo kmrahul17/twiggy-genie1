@@ -23,7 +23,7 @@ Use your own account and the deployed URL after passing the release checklist. D
 
 **ETA?** Haversine straight-line distance adjusted by a road multiplier, converted at an assumed 24 km/h, plus dispatch overhead and dish prep. If no coordinates, fallback city centre. It's an estimate, not live traffic.
 
-**Why SQLite?** WAL and single-process transactions are sufficient for an isolated hackathon simulator, keep the system deployable, and make atomic checkout easy to explain. Production scale needs PostgreSQL and distributed locks.
+**Why PostgreSQL on Render, SQLite for tests?** Hosted Neon keeps user data after Render restarts. PostgreSQL transaction-scoped advisory locks serialize mutations across independent connections, so two simultaneous attempts cannot consume a confirmation twice. SQLite WAL and BEGIN IMMEDIATE offer isolated deterministic local tests and Safety Lab. The global advisory lock is intentionally simple; finer-grained locking and pooling improve throughput at larger scale.
 
 ## File map
 - app/core.py: domain validations and transactions.
@@ -45,7 +45,7 @@ Open /lab and run all cases. Expand the stale-preview or high-value scenario and
 
 ## Explain one real eval failure
 
-Run the separate multi-turn regression from Safety Lab. Before the fix, “order chilli paneer,” then “make it two, no dairy” ignored the new allergy because the quantity parser returned early; the agent could then offer an unsafe preview relative to the new request. After the fix the parser retains the constraints, the commerce gate refuses the mutation, and the chat approval is invalidated. Reviewing the old draft must also respect those restrictions. The same 10 regression cases measured 1/10 before and 10/10 after; this is a development suite, not a claimed score on judge-hidden tasks. The official 40-case strict score stays separate.
+Run the separate multi-turn regression from Safety Lab. Before the fix, “order chilli paneer,” then “make it two, no dairy” ignored the new allergy because the quantity parser returned early; the agent could then offer an unsafe preview relative to the new request. After the fix the parser retains the constraints, the commerce gate refuses the mutation, and the chat approval is invalidated. Reviewing the old draft must also respect those restrictions. The same 10 regression cases measured 1/10 before and 10/10 after; this is a development suite, not a claimed score on judge-hidden tasks. The expanded suite passes 15/15, including informational cancellation questions and alternate budget phrasing. The official 40-case strict score stays separate.
 
 
 ## Voice / Hinglish bonus demo
@@ -61,7 +61,7 @@ With the private Sarvam key configured, click the mic, speak “Mujhe 300 rupaye
 4. Ask "swap it for idli sambar". The agent revalidates through the same MCP tools and gives a fresh preview if eligible; explicitly confirm only when ready.
 5. Try "show me food within 30 minutes" (ETA only, not ₹30), "I have a sesame allergy" (unverified allergy refusal), and "make it -2" (invalid quantity).
 
-Latest deterministic local evidence: 34 automated tests, 34/40 strict intents with zero violations, 6/6 user-approved unavailable-catalog recovery, and 10/10 development regressions. Desktop checkout and tracking have been verified on Render; the local deterministic evaluation and live Groq behaviour are different evidence.
+Latest deterministic local evidence: 38 automated tests, 34/40 strict intents with zero violations, 6/6 user-approved unavailable-catalog recovery, and 15/15 expanded development regressions. Desktop checkout and tracking have been verified on Render; the local deterministic evaluation and live Groq behaviour are different evidence.
 
 
 ## Demonstrate personalization
@@ -69,4 +69,4 @@ Latest deterministic local evidence: 34 automated tests, 34/40 strict intents wi
 Try "recommend breakfast under 300 within 45 minutes" with peanut allergy and vegetarian profile. Explain that the meal period uses IST, dish-name keywords are a soft ranking signal and the candidate set already passed authoritative MCP filters. No separate ML training is necessary. After making two simulated orders of the same item, choose My usual; frequency and recency are derived only from that user's non-cancelled orders. Change to a conflicting allergy and demonstrate that the usual is refused. The existing SSE pipeline is exercised by an authenticated integration test that advances simulated order time and verifies streaming and user ownership.
 
 ### External MCP proof
-Run `python scripts/mcp_probe.py https://twiggy-genie1.onrender.com --full` from a network with public DNS access. Explain that the script uses the official SDK over Streamable HTTP, independent of the web UI. The evaluation token creates a fresh isolated profile, and a second evaluation user exercises cross-user rejection. The maintainer’s external HTTPS run passed all 27 assertions, with 8 tools and 27.00 seconds total elapsed. See `evals/public_mcp_probe.txt`. The local full probe previously completed in 1.33 seconds; neither total is a per-chat latency metric.
+Run `python scripts/mcp_probe.py https://twiggy-genie1.onrender.com --full` from a network with public DNS access. Explain that the script uses the official SDK over Streamable HTTP, independent of the web UI. The evaluation token creates a fresh isolated profile, and a second evaluation user exercises cross-user rejection. The maintainer’s external HTTPS run passed all 27 assertions, with 8 tools and 27.00 seconds total elapsed. See `evals/public_mcp_probe.txt`. On PostgreSQL the subsequent public run passed 27/27 in 23.75 seconds; the local Neon-backed integration passed 40 assertions total. See `evals/neon_verification.txt`. The local full probe previously completed in 1.33 seconds; neither total is a per-chat latency metric.

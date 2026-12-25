@@ -98,12 +98,14 @@ function drawReport(reports) {
   }
   if (reports.unseen && reports.unseen_baseline) {
     const after=reports.unseen,before=reports.unseen_baseline,box=$("unseenRegression");
-    box.append(node("strong","Multi-turn regression: "+before.passed+"/"+before.cases+" before → "+after.passed+"/"+after.cases+" after. "),document.createTextNode("Separate recorded local test suite; not a hidden-test score. "));
+    const comparable=after.results.filter(x=>before.results.some(y=>y.name===x.name));
+    const matchedPassed=comparable.filter(x=>x.passed).length;
+    box.append(node("strong","Original regression: "+before.passed+"/"+before.cases+" before → "+matchedPassed+"/"+comparable.length+" after. Expanded suite: "+after.passed+"/"+after.cases+". "),document.createTextNode("Separate recorded local test suite; not a hidden-test score. "));
     const details=node("details"), list=node("ul",undefined,"check-list");
     details.append(node("summary","Inspect the actual before/after cases"));
     for (const result of after.results) {
       const old=before.results.find(x=>x.name===result.name), li=node("li");
-      li.append(node("strong",result.name+" — "+(old?.passed?"pass":"fail")+" → "+(result.passed?"pass":"fail")),node("p",result.messages.join(" → ")));
+      li.append(node("strong",result.name+" — "+(old?(old.passed?"pass":"fail"):"new case")+" → "+(result.passed?"pass":"fail")),node("p",result.messages.join(" → ")));
       const checks=node("ul",undefined,"check-list");
       for (const [k,v] of Object.entries(result.checks)) checks.append(node("li",(v?"✓ ":"✕ ")+k,v?"check-pass":"check-fail"));
       li.append(checks);list.append(li);

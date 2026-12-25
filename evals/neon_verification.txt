@@ -1,0 +1,63 @@
+Maintainer-provided terminal evidence, 26 Dec 2026 IST.
+Local Windows checkout connected to hosted Neon:
+python -m scripts.postgres_probe
+PASS: Two independent PostgreSQL connections
+PASS: Token and profile persist across independent connections
+PASS: Password login works against PostgreSQL
+PASS: Duplicate email rejected
+PASS: Safe cart mutation works
+PASS: Cart and conversation persist across connections
+PASS: Cross-user confirmation rejected
+PASS: Concurrent confirmation consumption places exactly one order
+PASS: Fresh connection restores authenticated order history and cleared cart
+PASS: Order isolation and confirmation replay survive reconnection
+PASS: Cancellation persists across PostgreSQL connections
+PASS: Safety Lab remains isolated on SQLite
+PASS: Actual FastAPI server starts on PostgreSQL
+Full official SDK MCP probe: 27/27, 37.62 s elapsed
+NEON POSTGRESQL + MCP PROBE PASSED
+
+External HTTPS deployment:
+python scripts/mcp_probe.py https://twiggy-genie1.onrender.com --full
+PASS: Original catalogue counts
+PASS: Missing token rejected
+PASS: Invalid token rejected
+MCP protocol: 2025-11-25
+PASS: Exactly eight required tools discovered
+PASS: All tools advertise typed input/output schemas
+PASS: Filtered search respects profile, budget, ETA and spice
+Matching dishes: 4
+PASS: Original restaurant ID and 25 menu dishes
+PASS: Fresh cart starts empty
+PASS: Recommended dish is eligible in its original menu
+PASS: Located a catalogue diet/allergen trap
+PASS: Unsafe direct dish mutation rejected
+PASS: Unsafe mutation leaves cart empty
+PASS: Invented confirmation rejected
+PASS: Valid dish added with hard limits
+PASS: Cart reflects persisted mutation
+PASS: Preview issues confirmation capability and correct total
+MCP protocol: 2025-11-25
+PASS: Second user has isolated empty cart
+PASS: Cross-user confirmation rejected
+PASS: Earlier preview invalidated by new preview
+PASS: Simulated placement with fresh confirmation
+PASS: Placed order empties draft
+PASS: Confirmation replay rejected
+PASS: Cross-user tracking rejected
+PASS: Cross-user cancellation rejected
+PASS: Owned order tracking returns valid lifecycle status
+PASS: Owned simulated order cancelled
+PASS: Cancellation reflected in tracking
+FULL MCP PROBE PASSED in 23.75s (elapsed wall time, not LLM latency)
+
+Invoke-RestMethod https://twiggy-genie1.onrender.com/health
+status: healthy
+restaurants: 120
+dishes: 3000
+mcp: /mcp
+storage: postgresql
+
+Maintainer additionally affirmed order history remained accessible after
+following the restart/re-login persistence test instructions. This was a
+manual report, not a separately captured automated restart trace.

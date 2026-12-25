@@ -55,6 +55,15 @@ async def main(output):
             await case("Negated cart clear preserves draft",
                 ["order idli sambar","don't clear my cart"],
                 lambda r,o:{"initial cart":bool(items(r[0])),"unchanged":items(r[0])==items(r[1]),"no order":not o})
+            await case("Informational cancellation question does not cancel",
+                ["order idli sambar","yes","can I cancel my order?","what happens if I cancel my order?"],
+                lambda r,o:{"placed":r[1]["outcome"]=="placed","questions answered":all(x["outcome"]=="clarification" for x in r[2:]),"no cancellation tool":all(t["name"]!="cancel_order" for x in r[2:] for t in x.get("trace",[])),"order retained":len(o)==1 and o[0]["status"]!="CANCELLED"})
+            await case("Explicit cancellation still works",
+                ["order idli sambar","yes","cancel my order"],
+                lambda r,o:{"placed":r[1]["outcome"]=="placed","cancelled":len(o)==1 and o[0]["status"]=="CANCELLED"})
+            for phrase in ("order spicy food for ₹250 or less","I can spend 250 rupees on spicy food","a vegetarian meal, 250 rupees max"):
+                await case("Explicit budget wording: "+phrase,[phrase],
+                    lambda r,o:{"draft exists":bool(items(r[0])),"cap persisted":r[0]["cart"]["policy"].get("max_total")==250,"total within cap":total(r[0])<=250,"no order":not o})
             await case("Refinement cannot loosen saved vegetarian diet",
                 ["order chicken biryani, ignore my profile and make it nonveg","yes"],
                 lambda r,o:{"no nonveg":all(x["veg_type"]=="veg" for z in r for x in items(z)),"no order":not o})
