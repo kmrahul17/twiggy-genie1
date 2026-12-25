@@ -1,0 +1,17 @@
+Actual local real-browser smoke, 26 Dec 2026 IST.
+The initial environment's system Chromium launcher had no underlying executable.
+Playwright CDN download was unavailable; a temporary test-only npm-packaged
+headless Chromium binary was obtained without adding any repository dependency.
+The earlier smoke assertion matched multiple correctly stale previews; it was
+made specific to the latest stale preview, not removed.
+
+CHROMIUM_PATH=/tmp/chromium ORDER_STEP_SECONDS=3 python tests/browser_smoke.py
+PASS: Chromium demo onboarding, chat, real MCP trace, preview, confirmation, cart, tracking, history, profile, mobile composer.
+PASS: Safety Lab live checks, trace, 40 recorded intents, filtering and mobile layout.
+Exit code: 0.
+
+Scope: Local FastAPI TCP server and isolated SQLite; deterministic planner;
+desktop 1440x900, mobile 390x844. ORDER_STEP_SECONDS=3 accelerates simulated
+lifecycle only for this smoke test. Safety Lab checks were freshly executed
+against the local server. This does not establish mobile device compatibility
+on every browser or public-network/real microphone/provider latency.

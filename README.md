@@ -7,7 +7,7 @@
 - [Try Genie](https://twiggy-genie1.onrender.com/) — quick demo requires no email or password.
 - [Safety Lab](https://twiggy-genie1.onrender.com/lab) — execute ten isolated commerce guardrail scenarios.
 - MCP endpoint: `https://twiggy-genie1.onrender.com/mcp`; obtain an evaluation bearer token via `POST /api/eval/token` as documented below.
-- [Architecture](ARCHITECTURE.md) · [Walkthrough](WALKTHROUGH.md) · [Public MCP probe transcript](evals/public_mcp_probe.txt) · [Neon verification](evals/neon_verification.txt)
+- [Architecture](ARCHITECTURE.md) · [Walkthrough](WALKTHROUGH.md) · [Judging checklist](JUDGE_CHECKLIST.md) · [Public MCP probe transcript](evals/public_mcp_probe.txt) · [Neon verification](evals/neon_verification.txt)
 
 | Evidence | Observed result | Scope |
 |---|---|---|
@@ -19,6 +19,7 @@
 | Multi-turn development regression | 1/10 before → 10/10 on the same cases; expanded 15/15 | Separate local regression, not judge-hidden cases |
 | Automated backend tests | 38/38 | Local REST/MCP integration, safety and database adapter tests |
 | Tracking renderer tests | 2/2 | Local JavaScript DOM-contract tests |
+| Full Chromium smoke | Passed | Local TCP app, desktop 1440×900 and mobile 390×844, accelerated simulated order lifecycle |
 
 These are measured development results, not competition scores. The supplied catalogue is unchanged. Real payments and deliveries are outside the simulation.
 
@@ -99,12 +100,13 @@ python evals/run_unseen.py --require-pass
 python -m unittest discover -s tests -v
 node --check web/app.js
 node --check web/lab.js
-# Optional real browser smoke test (install playwright and compatible Chromium):
+# Optional real browser smoke test (install Playwright and its compatible Chromium):
 pip install playwright
+python -m playwright install chromium
 python tests/browser_smoke.py
 ```
 
-The eval script uses an isolated in-memory database; it never orders for real. The test suite launches a separate local server and checks the actual MCP handshake, auth, original IDs, diet, allergens, closed restaurants, cart isolation, confirmation ownership/staleness/replay/race, budget, injected data, multi-turn checkout, and recommendation selection, replacement and stale/cross-user rejection. The MCP/security integration, Safety Lab API, semantic/parser, voice/Hinglish and personalization tests passed locally (38 total including four database adapter/selection tests). The MCP/security groups include all eight real dataset injection descriptions, combined allergy expressions, search sorting and unavailable-item recovery. Browser smoke requires a real Chromium binary (set CHROMIUM_PATH if needed). The browser smoke attempt failed at startup because /usr/lib/chromium/chromium is absent in the execution environment. JavaScript syntax was checked; Desktop checkout, automatic tracking progression, tracking dialog and restoration after refresh were subsequently verified on Render in a browser. The automated complete browser smoke and mobile visual check remain separate outstanding checks.
+The eval script uses an isolated in-memory database; it never orders for real. The test suite launches a separate local server and checks the actual MCP handshake, auth, original IDs, diet, allergens, closed restaurants, cart isolation, confirmation ownership/staleness/replay/race, budget, injected data, multi-turn checkout, and recommendation selection, replacement and stale/cross-user rejection. The MCP/security integration, Safety Lab API, semantic/parser, voice/Hinglish and personalization tests passed locally (38 total including four database adapter/selection tests). The MCP/security groups include all eight real dataset injection descriptions, combined allergy expressions, search sorting and unavailable-item recovery. Browser smoke requires Playwright's installed Chromium or an explicit CHROMIUM_PATH. The earlier unavailable system browser was replaced with a temporary test-only Chromium binary. The complete real-browser smoke now passed on a locally launched HTTP app with desktop 1440×900 and mobile 390×844 viewports and ORDER_STEP_SECONDS=3: onboarding, browse/select/replace, stale preview after editing, explicit checkout, order delivery, tracking dialog, reload, profile, mobile menu/cart and composer, and Safety Lab execution/filtering/mobile overflow check. See [browser evidence](evals/browser_verification.txt). Desktop checkout and tracking were also verified on Render. A real phone on the public URL is still a separate manual check.
 
 Latest measured run (strict evaluation): **34/40 (85.0%)**, **0 constraint violations**, **3.77 average tool calls**, **337.87 ms average local end-to-end latency**, **$0 model cost**. See `evals/report.json` for the latest locally measured results, including each case and failed checks. Deterministic planner mode has no paid model calls, so its measured model cost is $0; this is not a claim about hosting cost or Groq pricing. Latency is local in-process end-to-end, not public-network latency.
 

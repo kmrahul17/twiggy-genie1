@@ -61,7 +61,7 @@ With the private Sarvam key configured, click the mic, speak “Mujhe 300 rupaye
 4. Ask "swap it for idli sambar". The agent revalidates through the same MCP tools and gives a fresh preview if eligible; explicitly confirm only when ready.
 5. Try "show me food within 30 minutes" (ETA only, not ₹30), "I have a sesame allergy" (unverified allergy refusal), and "make it -2" (invalid quantity).
 
-Latest deterministic local evidence: 38 automated tests, 34/40 strict intents with zero violations, 6/6 user-approved unavailable-catalog recovery, and 15/15 expanded development regressions. Desktop checkout and tracking have been verified on Render; the local deterministic evaluation and live Groq behaviour are different evidence.
+Latest deterministic local evidence: 38 automated tests, 34/40 strict intents with zero violations, 6/6 user-approved unavailable-catalog recovery, and 15/15 expanded development regressions. Desktop checkout and tracking have been verified on Render. Full Chromium smoke passed on a local TCP app at desktop 1440×900 and mobile 390×844, including tracking reload and drawers. The local deterministic evaluation and live Groq behaviour are different evidence.
 
 
 ## Demonstrate personalization

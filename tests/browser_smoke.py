@@ -9,7 +9,9 @@ with tempfile.TemporaryDirectory() as temp:
     proc=subprocess.Popen([sys.executable,"-m","uvicorn","app.main:app","--host","127.0.0.1","--port",str(port)],cwd=ROOT,env={**os.environ,"TWIGGY_DB":temp+"/browser.sqlite","PUBLIC_URL":base,"GROQ_API_KEY":""},stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     try:
         with sync_playwright() as p:
-            browser=p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH","/usr/bin/chromium"),headless=True,args=["--no-sandbox"])
+            # Allow an explicit Chrome/Chromium path, otherwise use Playwright's downloaded browser.
+            browser_path=os.environ.get("CHROMIUM_PATH")
+            browser=p.chromium.launch(**({"executable_path":browser_path} if browser_path else {}),headless=True,args=["--no-sandbox"])
             page=browser.new_page(viewport={"width":1440,"height":900})
             errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
             for _ in range(30):
@@ -42,7 +44,7 @@ with tempfile.TemporaryDirectory() as temp:
             page.get_by_role("button",name="Increase quantity of",exact=False).click()
             expect(page.locator("#cartCount")).to_have_text("2")
             expect(page.locator("#confirmActions")).to_be_hidden()
-            expect(page.locator(".order-preview.stale")).to_be_visible()
+            expect(page.locator(".order-preview.stale").last).to_be_visible()
             page.locator("#reviewCart").click()
             expect(page.locator("#confirmActions")).to_be_visible(timeout=15000)
             expect(page.locator(".order-preview:not(.stale)")).to_contain_text("2 ×")
